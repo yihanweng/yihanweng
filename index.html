@@ -3081,6 +3081,8 @@ translations.en.aeVideoTools = 'Adobe After Effects';
     const isWencyProject = card.dataset.project === 'wency';
     const isWenMedProject = card.dataset.project === 'wenmed';
     const isTallIPBoard = isWencyProject || isWenMedProject;
+    let wenMedZoom = 1;
+    let wenMedZoomLabel = null;
     if (isWencyProject) layout.classList.add('design-preview--wency');
     if (isWenMedProject) layout.classList.add('design-preview--wenmed');
     const visual = document.createElement('div');
@@ -3090,26 +3092,41 @@ translations.en.aeVideoTools = 'Adobe After Effects';
     function setFullscreen(active) {
       if (!active) {
         visual.classList.remove('is-fullscreen');
-        mainImage.style.width = '';
-        mainImage.style.height = '';
-        mainImage.style.maxWidth = '';
-        mainImage.style.maxHeight = '';
+        mainImage.style.removeProperty('width');
+        mainImage.style.removeProperty('height');
+        mainImage.style.removeProperty('max-width');
+        mainImage.style.removeProperty('max-height');
+        if (isWenMedProject) {
+          wenMedZoom = 1;
+          if (wenMedZoomLabel) wenMedZoomLabel.textContent = '100%';
+        }
         return;
       }
       visual.classList.add('is-fullscreen');
       const sizeImage = () => {
         if (!mainImage.naturalWidth || !mainImage.naturalHeight) return;
-        const targetWidth = isTallIPBoard
-          ? window.innerWidth * .94
-          : Math.min(window.innerWidth * .88, Math.max(800, mainImage.naturalWidth));
-        mainImage.style.width = `${targetWidth}px`;
-        mainImage.style.height = 'auto';
-        mainImage.style.maxWidth = 'none';
-        mainImage.style.maxHeight = 'none';
+        const targetWidth = isWenMedProject
+          ? window.innerWidth * .98 * wenMedZoom
+          : isTallIPBoard
+            ? window.innerWidth * .94
+            : Math.min(window.innerWidth * .88, Math.max(800, mainImage.naturalWidth));
+        // Inline important styles intentionally override the old 86vh IP preview cap.
+        mainImage.style.setProperty('width', `${targetWidth}px`, 'important');
+        mainImage.style.setProperty('height', 'auto', 'important');
+        mainImage.style.setProperty('max-width', 'none', 'important');
+        mainImage.style.setProperty('max-height', 'none', 'important');
       };
       if (mainImage.complete) sizeImage(); else mainImage.onload = sizeImage;
     }
-    mainImage.addEventListener('click', () => setFullscreen(!visual.classList.contains('is-fullscreen')));
+    mainImage.addEventListener('click', () => {
+      if (isWenMedProject) {
+        // On the two WenMed boards, a click opens the large view; it does not
+        // accidentally collapse the image while the user is inspecting details.
+        if (!visual.classList.contains('is-fullscreen')) setFullscreen(true);
+      } else {
+        setFullscreen(!visual.classList.contains('is-fullscreen'));
+      }
+    });
     visual.appendChild(mainImage);
 
     const controls = document.createElement('div');
@@ -3131,6 +3148,50 @@ translations.en.aeVideoTools = 'Adobe After Effects';
     fullscreen.addEventListener('click', () => setFullscreen(!visual.classList.contains('is-fullscreen')));
     visual.appendChild(fullscreen);
 
+    if (isWenMedProject) {
+      const zoomControls = document.createElement('div');
+      zoomControls.className = 'design-preview-zoom-controls';
+      zoomControls.setAttribute('aria-label', textFor('designImageZoom'));
+      const makeZoomButton = (label, title, action) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.title = title;
+        button.setAttribute('aria-label', title);
+        button.addEventListener('click', event => {
+          event.preventDefault(); event.stopPropagation(); action();
+        });
+        return button;
+      };
+      const zoomOut = makeZoomButton('−', textFor('designZoomOut'), () => applyWenMedZoom(wenMedZoom - .25));
+      wenMedZoomLabel = document.createElement('span');
+      wenMedZoomLabel.className = 'design-preview-zoom-label';
+      wenMedZoomLabel.textContent = '100%';
+      const zoomIn = makeZoomButton('+', textFor('designZoomIn'), () => applyWenMedZoom(wenMedZoom + .25));
+      const zoomFit = makeZoomButton('适屏', textFor('designZoomFit'), () => applyWenMedZoom(1));
+      zoomControls.append(zoomOut, wenMedZoomLabel, zoomIn, zoomFit);
+      visual.appendChild(zoomControls);
+
+      function applyWenMedZoom(value) {
+        wenMedZoom = Math.max(1, Math.min(2.5, Math.round(value * 100) / 100));
+        wenMedZoomLabel.textContent = `${Math.round(wenMedZoom * 100)}%`;
+        if (!visual.classList.contains('is-fullscreen') || !mainImage.naturalWidth) return;
+        const targetWidth = Math.round(window.innerWidth * .98 * wenMedZoom);
+        mainImage.style.setProperty('width', `${targetWidth}px`, 'important');
+        mainImage.style.setProperty('height', 'auto', 'important');
+        mainImage.style.setProperty('max-width', 'none', 'important');
+        mainImage.style.setProperty('max-height', 'none', 'important');
+        requestAnimationFrame(() => {
+          if (wenMedZoom > 1) visual.scrollLeft = Math.max(0, (mainImage.offsetWidth - visual.clientWidth) / 2);
+        });
+      }
+      window.addEventListener('resize', () => {
+        if (!visual.classList.contains('is-fullscreen') || !mainImage.naturalWidth) return;
+        const targetWidth = Math.round(window.innerWidth * .98 * wenMedZoom);
+        mainImage.style.setProperty('width', `${targetWidth}px`, 'important');
+      }, {passive:true});
+    }
+
     const count = document.createElement('div');
     count.className = 'design-preview-count';
     count.setAttribute('aria-live','polite');
@@ -3147,7 +3208,7 @@ translations.en.aeVideoTools = 'Adobe After Effects';
     function render() {
       mainImage.src = images[index].getAttribute('data-fullsrc') || images[index].src;
       mainImage.alt = images[index].alt || '';
-      if (visual.classList.contains('is-fullscreen')) { mainImage.onload = () => { const w = isTallIPBoard ? window.innerWidth * .94 : Math.min(window.innerWidth * .88, Math.max(800, mainImage.naturalWidth)); mainImage.style.width = `${w}px`; mainImage.style.height = 'auto'; mainImage.style.maxWidth = 'none'; mainImage.style.maxHeight = 'none'; }; }
+      if (visual.classList.contains('is-fullscreen')) { mainImage.onload = () => { const w = isWenMedProject ? window.innerWidth * .98 * wenMedZoom : isTallIPBoard ? window.innerWidth * .94 : Math.min(window.innerWidth * .88, Math.max(800, mainImage.naturalWidth)); mainImage.style.setProperty('width', `${w}px`, 'important'); mainImage.style.setProperty('height', 'auto', 'important'); mainImage.style.setProperty('max-width', 'none', 'important'); mainImage.style.setProperty('max-height', 'none', 'important'); }; }
       count.textContent = `${index + 1} / ${images.length}`;
       previous.style.visibility = images.length > 1 ? 'visible' : 'hidden';
       next.style.visibility = images.length > 1 ? 'visible' : 'hidden';
@@ -5172,6 +5233,147 @@ if (languageButton) languageButton.addEventListener('click', () => {
 @media (max-width:760px) and (pointer:coarse), (pointer:coarse) and (max-height:560px){
   #photobookStage .photobook-zoom-plane{touch-action:none!important;}
   .early-photo-zoom-image{max-width:98vw;max-height:94dvh;}
+}
+</style>
+
+
+<style id="wenmed-desktop-large-artwork-final">
+.design-preview-zoom-controls{display:none!important;}
+/* Desktop-only: the two tall WenMed IP boards need a wide, scrollable canvas.
+   The previous 86vh image cap reduced their displayed width to a few hundred pixels. */
+@media (min-width:761px) {
+  #modal .modal-inner:has(.design-preview-layout.design-preview--wenmed) {
+    width:min(1600px,98vw) !important;
+    max-width:1600px !important;
+    max-height:95vh !important;
+    overflow:hidden !important;
+  }
+  #modal .design-preview-layout.design-preview--wenmed {
+    display:block !important;
+    width:100% !important;
+    max-width:none !important;
+    max-height:calc(95vh - 12px) !important;
+    overflow-y:auto !important;
+    overflow-x:hidden !important;
+    overscroll-behavior:contain !important;
+    padding:12px 1vw 28px !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image {
+    display:block !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    overflow:visible !important;
+    margin:0 auto !important;
+    border-radius:12px !important;
+    background:#05070b !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image > img {
+    display:block !important;
+    width:min(94vw,1500px) !important;
+    max-width:none !important;
+    height:auto !important;
+    max-height:none !important;
+    object-fit:contain !important;
+    margin:0 auto !important;
+    cursor:zoom-in !important;
+  }
+  #modal .design-preview--wenmed .design-preview-copy {
+    width:min(94vw,1500px) !important;
+    max-width:none !important;
+    max-height:none !important;
+    overflow:visible !important;
+    margin:20px auto 0 !important;
+    padding:22px 26px !important;
+    border:1px solid rgba(255,255,255,.12) !important;
+    border-radius:16px !important;
+    background:rgba(255,255,255,.035) !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image.is-fullscreen {
+    position:fixed !important;
+    inset:0 !important;
+    z-index:5000 !important;
+    display:block !important;
+    width:100vw !important;
+    height:100vh !important;
+    max-height:none !important;
+    min-height:0 !important;
+    overflow:auto !important;
+    overscroll-behavior:contain !important;
+    padding:64px 1vw 44px !important;
+    border-radius:0 !important;
+    background:rgba(2,3,5,.99) !important;
+    box-sizing:border-box !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image.is-fullscreen > img {
+    display:block !important;
+    width:98vw !important;
+    max-width:none !important;
+    height:auto !important;
+    max-height:none !important;
+    object-fit:contain !important;
+    margin:0 auto !important;
+    cursor:default !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image.is-fullscreen .design-preview-zoom-controls {
+    position:fixed !important;
+    top:14px !important;
+    left:16px !important;
+    z-index:5200 !important;
+    display:flex !important;
+    align-items:center !important;
+    gap:7px !important;
+    padding:6px 8px !important;
+    border:1px solid rgba(255,255,255,.24) !important;
+    border-radius:14px !important;
+    background:rgba(10,14,21,.88) !important;
+    box-shadow:0 8px 28px rgba(0,0,0,.4) !important;
+    -webkit-backdrop-filter:blur(14px) !important;
+    backdrop-filter:blur(14px) !important;
+  }
+  #modal .design-preview--wenmed .design-preview-zoom-controls button {
+    min-width:38px !important;
+    height:36px !important;
+    padding:0 10px !important;
+    border:1px solid rgba(255,255,255,.28) !important;
+    border-radius:9px !important;
+    background:rgba(255,255,255,.1) !important;
+    color:#fff !important;
+    font:600 16px/1 'Manrope','Noto Sans SC',sans-serif !important;
+    cursor:pointer !important;
+  }
+  #modal .design-preview--wenmed .design-preview-zoom-label {
+    min-width:48px !important;
+    color:#f4f6fa !important;
+    font-size:11px !important;
+    text-align:center !important;
+    font-variant-numeric:tabular-nums !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image.is-fullscreen .design-preview-fullscreen {
+    position:fixed !important;
+    top:14px !important;
+    right:72px !important;
+    z-index:5201 !important;
+    width:40px !important;
+    height:40px !important;
+    border-radius:10px !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image.is-fullscreen .design-preview-controls {
+    position:fixed !important;
+    top:50% !important;
+    left:0 !important;
+    right:0 !important;
+    height:0 !important;
+    z-index:5100 !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image.is-fullscreen .design-preview-count {
+    position:fixed !important;
+    left:50% !important;
+    bottom:14px !important;
+    transform:translateX(-50%) !important;
+    z-index:5100 !important;
+  }
 }
 </style>
 
