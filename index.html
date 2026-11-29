@@ -2106,7 +2106,7 @@ body.photobook-immersive { overflow:hidden!important; }
       <button class="photobook-close" id="photobookClose" type="button" aria-label="Close photobook" title="Close">×</button>
     </div>
     <div class="photobook-stage" id="photobookStage">
-      <div class="photobook-rotate-hint" id="photobookRotateHint" aria-live="polite">建议将 iPhone 横屏观看，获得更完整的双页阅读体验。</div>
+      <div class="photobook-rotate-hint" id="photobookRotateHint" aria-live="polite">横屏可使用更大的双页阅读模式。</div>
       <div class="book-spread" id="bookSpread" aria-label="Open book spread">
         <div class="book-page left" id="spreadLeft"><img id="spreadLeftImage" alt="Left page"></div>
         <div class="book-page right" id="spreadRight"><img id="spreadRightImage" alt="Right page"></div>
@@ -3075,7 +3075,10 @@ translations.en.aeVideoTools = 'Adobe After Effects';
     const layout = document.createElement('div');
     layout.className = 'design-preview-layout';
     const isWencyProject = card.dataset.project === 'wency';
+    const isWenMedProject = card.dataset.project === 'wenmed';
+    const isTallIPBoard = isWencyProject || isWenMedProject;
     if (isWencyProject) layout.classList.add('design-preview--wency');
+    if (isWenMedProject) layout.classList.add('design-preview--wenmed');
     const visual = document.createElement('div');
     visual.className = 'design-preview-image';
     const mainImage = document.createElement('img');
@@ -3092,8 +3095,8 @@ translations.en.aeVideoTools = 'Adobe After Effects';
       visual.classList.add('is-fullscreen');
       const sizeImage = () => {
         if (!mainImage.naturalWidth || !mainImage.naturalHeight) return;
-        const targetWidth = isWencyProject
-          ? window.innerWidth * .92
+        const targetWidth = isTallIPBoard
+          ? window.innerWidth * .94
           : Math.min(window.innerWidth * .88, Math.max(800, mainImage.naturalWidth));
         mainImage.style.width = `${targetWidth}px`;
         mainImage.style.height = 'auto';
@@ -3140,7 +3143,7 @@ translations.en.aeVideoTools = 'Adobe After Effects';
     function render() {
       mainImage.src = images[index].getAttribute('data-fullsrc') || images[index].src;
       mainImage.alt = images[index].alt || '';
-      if (visual.classList.contains('is-fullscreen')) { mainImage.onload = () => { const w = isWencyProject ? window.innerWidth * .92 : Math.min(window.innerWidth * .88, Math.max(800, mainImage.naturalWidth)); mainImage.style.width = `${w}px`; mainImage.style.height = 'auto'; mainImage.style.maxWidth = 'none'; mainImage.style.maxHeight = 'none'; }; }
+      if (visual.classList.contains('is-fullscreen')) { mainImage.onload = () => { const w = isTallIPBoard ? window.innerWidth * .94 : Math.min(window.innerWidth * .88, Math.max(800, mainImage.naturalWidth)); mainImage.style.width = `${w}px`; mainImage.style.height = 'auto'; mainImage.style.maxWidth = 'none'; mainImage.style.maxHeight = 'none'; }; }
       count.textContent = `${index + 1} / ${images.length}`;
       previous.style.visibility = images.length > 1 ? 'visible' : 'hidden';
       next.style.visibility = images.length > 1 ? 'visible' : 'hidden';
@@ -3511,8 +3514,8 @@ if (languageButton) languageButton.addEventListener('click', () => {
     else status.textContent = `${String(pageIndex).padStart(2, '0')}–${String(pageIndex + 1).padStart(2, '0')} / 34`;
     const rotateHint = document.getElementById('photobookRotateHint');
     if (rotateHint) rotateHint.textContent = language === 'zh'
-      ? '建议将 iPhone 横屏观看，获得更完整的双页阅读体验。'
-      : 'Rotate your iPhone to landscape for a more comfortable two-page reading view.';
+      ? '横屏可使用更大的双页阅读模式。'
+      : 'Turn your phone sideways for a larger two-page reading view.';
     previous.setAttribute('aria-label', label('photobookPrevious', 'Previous page'));
     next.setAttribute('aria-label', label('photobookNext', 'Next page'));
     updateSoundButton();
@@ -4584,6 +4587,295 @@ if (languageButton) languageButton.addEventListener('click', () => {
 
 
 
+
+
+<style id="iphone-book-photo-final-corrections">
+/* Desktop is a desktop experience: never show a phone-rotation instruction there. */
+@media (min-width:761px), (pointer:fine) {
+  #photobookModal .photobook-rotate-hint { display:none !important; }
+}
+
+/* Phone portrait: a short, device-neutral hint only while the book is open. */
+@media (max-width:760px) and (orientation:portrait) and (pointer:coarse) {
+  #photobookModal .photobook-rotate-hint {
+    display:block !important;
+    position:fixed !important;
+    top:max(48px,env(safe-area-inset-top)) !important;
+    left:50% !important;
+    transform:translateX(-50%) !important;
+    width:calc(100vw - 92px) !important;
+    max-width:330px !important;
+    padding:8px 12px !important;
+    border:1px solid rgba(220,232,248,.24) !important;
+    border-radius:999px !important;
+    background:rgba(9,14,21,.82) !important;
+    color:rgba(238,243,250,.92) !important;
+    text-align:center !important;
+    font-size:11px !important;
+    line-height:1.45 !important;
+    z-index:100030 !important;
+    pointer-events:none !important;
+  }
+}
+
+/* Phone landscape: true edge-to-edge book viewer, using nearly the full screen height.
+   The two-page spread keeps its natural page proportions; controls float over the dark margin. */
+@media (orientation:landscape) and (max-height:560px) and (pointer:coarse) {
+  #photobookModal, #photobookModal.open {
+    position:fixed !important;
+    inset:0 !important;
+    width:100vw !important;
+    height:100dvh !important;
+    min-height:0 !important;
+    max-height:100dvh !important;
+    padding:0 !important;
+    overflow:hidden !important;
+    align-items:stretch !important;
+    justify-content:center !important;
+    border:0 !important;
+    border-radius:0 !important;
+  }
+  #photobookModal .photobook-shell {
+    position:relative !important;
+    width:100vw !important;
+    height:100dvh !important;
+    min-height:0 !important;
+    max-height:100dvh !important;
+    padding:0 !important;
+    margin:0 !important;
+    gap:0 !important;
+  }
+  #photobookModal .photobook-stage {
+    position:absolute !important;
+    inset:0 !important;
+    display:grid !important;
+    place-items:center !important;
+    width:100vw !important;
+    height:100dvh !important;
+    min-height:0 !important;
+    padding:0 !important;
+    margin:0 !important;
+    overflow:hidden !important;
+  }
+  #photobookModal { --iphone-landscape-spread-final:min(97vw,calc(90dvh * 1.414)); }
+  #bookSpread {
+    width:var(--iphone-landscape-spread-final) !important;
+    height:auto !important;
+    max-width:97vw !important;
+    max-height:90dvh !important;
+    aspect-ratio:1.414 / 1 !important;
+    margin:auto !important;
+    transform:none !important;
+    filter:none !important;
+  }
+  #bookSingle {
+    width:calc(var(--iphone-landscape-spread-final) / 2) !important;
+    height:auto !important;
+    max-width:48.5vw !important;
+    max-height:90dvh !important;
+    aspect-ratio:595 / 842 !important;
+    margin:auto !important;
+    transform-style:preserve-3d !important;
+  }
+  #bookSpread .book-page { width:50% !important; height:100% !important; }
+  #bookSpread .book-page.left { left:0 !important; }
+  #bookSpread .book-page.right { left:50% !important; }
+  #spreadFlipSheet { left:50% !important; width:50% !important; transform-origin:left center !important; }
+  #spreadFlipSheet.reverse { left:0 !important; transform-origin:right center !important; }
+  #singleFlipSheet { left:0 !important; width:100% !important; }
+  #photobookModal .photobook-rotate-hint { display:none !important; }
+  #photobookModal .photobook-exit-tools {
+    position:fixed !important;
+    top:max(5px,env(safe-area-inset-top)) !important;
+    right:max(7px,env(safe-area-inset-right)) !important;
+    z-index:100040 !important;
+    gap:6px !important;
+  }
+  #photobookModal .photobook-close,
+  #photobookModal .photobook-sound {
+    width:36px !important; height:36px !important; flex-basis:36px !important;
+    font-size:17px !important;
+  }
+  #photobookModal .photobook-footer {
+    position:fixed !important;
+    left:50% !important; right:auto !important;
+    bottom:max(47px,calc(env(safe-area-inset-bottom) + 42px)) !important;
+    transform:translateX(-50%) !important;
+    z-index:100035 !important;
+    min-height:0 !important;
+    padding:0 !important;
+    border:0 !important;
+    pointer-events:none !important;
+  }
+  #photobookModal .photobook-page-status {
+    padding:4px 9px !important;
+    border-radius:999px !important;
+    background:rgba(7,11,17,.62) !important;
+    color:rgba(239,244,250,.78) !important;
+    font-size:9px !important;
+  }
+  #photobookModal .photobook-controls {
+    position:fixed !important;
+    left:50% !important;
+    bottom:max(4px,env(safe-area-inset-bottom)) !important;
+    transform:translateX(-50%) !important;
+    z-index:100038 !important;
+    width:min(300px,74vw) !important;
+    display:flex !important;
+    justify-content:center !important;
+    gap:8px !important;
+  }
+  #photobookModal .photobook-navbtn {
+    min-width:0 !important;
+    flex:1 1 0 !important;
+    padding:7px 10px !important;
+    min-height:34px !important;
+    font-size:10px !important;
+    border-radius:999px !important;
+  }
+}
+
+/* Phone photography viewer: arrows sit in the side gutters instead of covering the photograph. */
+@media (max-width:760px) and (pointer:coarse), (pointer:coarse) and (max-height:560px) {
+  .night-lightbox {
+    padding:54px 8px max(18px,env(safe-area-inset-bottom)) !important;
+    overflow-y:auto !important;
+    align-items:center !important;
+  }
+  .night-lightbox-layout {
+    width:calc(100vw - 104px) !important;
+    max-width:calc(100vw - 104px) !important;
+    margin-left:auto !important;
+    margin-right:auto !important;
+  }
+  .night-lightbox-figure { width:100% !important; max-width:100% !important; }
+  .night-lightbox-figure img {
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    height:auto !important;
+    max-height:48svh !important;
+    object-fit:contain !important;
+    margin:0 auto !important;
+  }
+  .night-lightbox-arrow {
+    position:fixed !important;
+    top:50% !important;
+    transform:translateY(-50%) !important;
+    display:grid !important;
+    place-items:center !important;
+    width:40px !important;
+    min-width:40px !important;
+    height:52px !important;
+    padding:0 !important;
+    border:1px solid rgba(230,239,250,.36) !important;
+    border-radius:14px !important;
+    background:rgba(9,14,22,.88) !important;
+    color:#f5f7fb !important;
+    font-size:27px !important;
+    line-height:1 !important;
+    box-shadow:0 8px 24px rgba(0,0,0,.38) !important;
+    backdrop-filter:blur(12px) !important;
+    -webkit-backdrop-filter:blur(12px) !important;
+    z-index:100050 !important;
+    touch-action:manipulation !important;
+  }
+  .night-lightbox-prev { left:max(5px,env(safe-area-inset-left)) !important; }
+  .night-lightbox-next { right:max(5px,env(safe-area-inset-right)) !important; }
+  .night-lightbox-arrow[hidden] { display:none !important; }
+}
+
+/* Wenzhou Medical University oral-health IP: display the complete artwork at a useful size on mobile,
+   and let the image itself or the fullscreen control open a true scrollable full-screen view. */
+#modal .design-preview-layout.design-preview--wenmed {
+  grid-template-columns:minmax(0,1.35fr) minmax(280px,.65fr) !important;
+}
+#modal .design-preview--wenmed .design-preview-image {
+  height:min(86vh,980px) !important;
+  min-height:0 !important;
+  max-height:86vh !important;
+  overflow:hidden !important;
+}
+#modal .design-preview--wenmed .design-preview-image > img {
+  width:100% !important;
+  height:100% !important;
+  max-height:86vh !important;
+  object-fit:contain !important;
+}
+@media (max-width:760px) and (pointer:coarse), (pointer:coarse) and (max-height:560px) {
+  #modal .design-preview-layout.design-preview--wenmed {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    align-items:start !important;
+    gap:10px !important;
+    width:100% !important;
+    max-width:100% !important;
+    max-height:calc(100dvh - 22px) !important;
+    overflow-y:auto !important;
+    overscroll-behavior:contain !important;
+    padding:2px !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image {
+    display:block !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    overflow:visible !important;
+    margin:0 auto !important;
+    background:transparent !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image > img {
+    display:block !important;
+    width:92vw !important;
+    max-width:92vw !important;
+    height:auto !important;
+    max-height:none !important;
+    margin:0 auto !important;
+    object-fit:contain !important;
+    cursor:zoom-in !important;
+  }
+  #modal .design-preview--wenmed .design-preview-controls { display:flex !important; }
+  #modal .design-preview--wenmed .design-preview-controls button {
+    width:38px !important; height:48px !important; margin:0 6px !important;
+    border-radius:12px !important; background:rgba(7,12,20,.82) !important;
+  }
+  #modal .design-preview--wenmed .design-preview-fullscreen {
+    position:absolute !important;
+    top:8px !important;
+    right:8px !important;
+    z-index:12 !important;
+  }
+  #modal .design-preview--wenmed .design-preview-copy {
+    width:100% !important;
+    max-width:100% !important;
+    max-height:none !important;
+    padding:12px 12px 20px !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image.is-fullscreen {
+    position:fixed !important;
+    inset:0 !important;
+    width:100vw !important;
+    height:100dvh !important;
+    max-height:none !important;
+    min-height:0 !important;
+    overflow:auto !important;
+    display:block !important;
+    padding:calc(env(safe-area-inset-top) + 12px) 4vw calc(env(safe-area-inset-bottom) + 16px) !important;
+    background:#020305 !important;
+    z-index:4200 !important;
+    border-radius:0 !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image.is-fullscreen > img {
+    width:92vw !important;
+    max-width:92vw !important;
+    height:auto !important;
+    max-height:none !important;
+    margin:0 auto !important;
+    object-fit:contain !important;
+  }
+}
+</style>
 
 <script id="hero-cover-carousel-runtime">
 (function () {
