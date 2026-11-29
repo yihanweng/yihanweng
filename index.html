@@ -3682,8 +3682,8 @@ if (languageButton) languageButton.addEventListener('click', () => {
     else status.textContent = `${String(pageIndex).padStart(2, '0')}–${String(pageIndex + 1).padStart(2, '0')} / 34`;
     const rotateHint = document.getElementById('photobookRotateHint');
     if (rotateHint) rotateHint.textContent = language === 'zh'
-      ? '横屏可使用更大的双页阅读模式。'
-      : 'Turn your phone sideways for a larger two-page reading view.';
+      ? '横屏阅读体验更佳，建议横屏查看。'
+      : 'Landscape viewing offers a more comfortable two-page reading experience.';
     previous.setAttribute('aria-label', label('photobookPrevious', 'Previous page'));
     next.setAttribute('aria-label', label('photobookNext', 'Next page'));
     updateSoundButton();
@@ -3896,24 +3896,68 @@ if (languageButton) languageButton.addEventListener('click', () => {
     }
   }
 
-  function openBook() {
+  let bookOpenSequence = 0;
+  const isPhoneLandscape = () => window.matchMedia('(pointer:coarse) and (orientation:landscape)').matches;
+  function clearInterruptedBookTurn() {
+    if (spreadSheet) clearSheet(spreadSheet);
+    if (singleSheet) clearSheet(singleSheet);
+    if (single) {
+      single.style.removeProperty('transition');
+      single.style.removeProperty('transform');
+      single.style.removeProperty('visibility');
+      delete single.dataset.coverOpening;
+      delete single.dataset.backCoverClosing;
+    }
+    if (spread) {
+      spread.style.removeProperty('transition');
+      spread.style.removeProperty('transform');
+      spread.style.removeProperty('visibility');
+    }
+  }
+  function requestPhoneLandscapeFullscreen() {
+    if (!isPhoneLandscape()) return;
+    modal.classList.add('is-phone-landscape');
+    // Native fullscreen is used where supported; fixed 100dvh CSS remains the fallback
+    // for iPhone Safari versions that do not allow fullscreen on arbitrary elements.
+    if (typeof modal.requestFullscreen === 'function' && !document.fullscreenElement) {
+      try {
+        const result = modal.requestFullscreen({navigationUI: 'hide'});
+        if (result && typeof result.catch === 'function') result.catch(() => {});
+      } catch (_) { /* CSS fullscreen viewport remains active. */ }
+    }
+  }
+  async function openBook() {
+    const sequence = ++bookOpenSequence;
     resetBookZoom();
-    // The book is a fixed viewport overlay. Keep the document's scroll container
-    // untouched so opening/closing never changes the page's scroll position.
+    clearInterruptedBookTurn();
+    // The fixed viewer never changes the document's scroll position.
     pageIndex = 0; busy = false; animationToken++;
-    modal.classList.add('open');
+    modal.classList.add('open', 'is-opening');
     modal.setAttribute('aria-hidden', 'false');
+    if (isPhoneLandscape()) requestPhoneLandscapeFullscreen();
+    else modal.classList.remove('is-phone-landscape');
+
+    // Wait for the cover and first spread to decode before revealing the book.
+    // This prevents the first tap from showing a blank/mirrored placeholder frame.
+    await Promise.all([preload(0), preload(1), preload(2)]);
+    if (sequence !== bookOpenSequence || !modal.classList.contains('open')) return;
     render();
+    try { if (singleImage && typeof singleImage.decode === 'function') await singleImage.decode(); } catch (_) {}
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (sequence === bookOpenSequence && modal.classList.contains('open')) modal.classList.remove('is-opening');
   }
 
   function closeBook() {
     if (!modal.classList.contains('open')) return;
+    bookOpenSequence++;
     resetBookZoom();
     animationToken++; busy = false;
-    if (spreadSheet) clearSheet(spreadSheet);
-    if (singleSheet) clearSheet(singleSheet);
+    clearInterruptedBookTurn();
     modal.setAttribute('aria-hidden', 'true');
-    modal.classList.remove('open');
+    modal.classList.remove('open', 'is-opening', 'is-phone-landscape');
+    if (document.fullscreenElement === modal && typeof document.exitFullscreen === 'function') {
+      try { const result = document.exitFullscreen(); if (result && typeof result.catch === 'function') result.catch(() => {}); } catch (_) {}
+    }
     // No focus() and no scrollTo(): the page underneath was never repositioned.
   }
 
@@ -3948,11 +3992,22 @@ if (languageButton) languageButton.addEventListener('click', () => {
     else if (event.key === 'ArrowLeft') { event.preventDefault(); turn('previous'); }
     else if (event.key === 'ArrowRight') { event.preventDefault(); turn('next'); }
   });
-  window.addEventListener('resize', () => {
-    if (!modal.classList.contains('open') || busy) return;
+  function syncBookOrientation() {
+    if (!modal.classList.contains('open')) return;
+    const landscapePhone = isPhoneLandscape();
+    modal.classList.toggle('is-phone-landscape', landscapePhone);
     resetBookZoom();
-    render();
-  }, {passive:true});
+    if (!landscapePhone && document.fullscreenElement === modal && typeof document.exitFullscreen === 'function') {
+      try { const result = document.exitFullscreen(); if (result && typeof result.catch === 'function') result.catch(() => {}); } catch (_) {}
+    }
+    if (!busy) render();
+  }
+  window.addEventListener('resize', syncBookOrientation, {passive:true});
+  window.addEventListener('orientationchange', () => window.setTimeout(syncBookOrientation, 120), {passive:true});
+  document.addEventListener('fullscreenchange', () => {
+    if (!modal.classList.contains('open')) return;
+    modal.classList.toggle('is-phone-landscape', isPhoneLandscape());
+  });
   updateSoundButton();
 })();
 </script>
@@ -5373,6 +5428,143 @@ if (languageButton) languageButton.addEventListener('click', () => {
     bottom:14px !important;
     transform:translateX(-50%) !important;
     z-index:5100 !important;
+  }
+}
+</style>
+
+
+<style id="wenmed-two-step-preview-and-first-open-stability">
+/* Normal first click: compact artwork preview beside the project description.
+   The image enters fullscreen only after the visitor clicks the artwork again. */
+#modal .design-preview-layout.design-preview--wenmed {
+  display:grid !important;
+  grid-template-columns:minmax(0,1.05fr) minmax(320px,.95fr) !important;
+  align-items:center !important;
+  width:min(1180px,96vw) !important;
+  max-width:1180px !important;
+  max-height:84vh !important;
+  overflow:hidden !important;
+  gap:24px !important;
+  padding:14px !important;
+}
+#modal .design-preview--wenmed .design-preview-image {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  width:100% !important;
+  height:min(58vh,620px) !important;
+  min-height:0 !important;
+  max-height:58vh !important;
+  margin:0 !important;
+  overflow:hidden !important;
+  background:#05070b !important;
+  border-radius:14px !important;
+}
+#modal .design-preview--wenmed .design-preview-image > img {
+  display:block !important;
+  width:100% !important;
+  height:100% !important;
+  max-height:58vh !important;
+  max-width:100% !important;
+  object-fit:contain !important;
+  cursor:zoom-in !important;
+}
+#modal .design-preview--wenmed .design-preview-copy {
+  width:100% !important;
+  max-width:100% !important;
+  max-height:78vh !important;
+  margin:0 !important;
+  overflow-y:auto !important;
+  padding:12px 18px !important;
+}
+#modal .design-preview--wenmed .design-preview-zoom-controls { display:none !important; }
+#modal .design-preview--wenmed .design-preview-image.is-fullscreen {
+  position:fixed !important;
+  inset:0 !important;
+  z-index:5000 !important;
+  width:100vw !important;
+  height:100dvh !important;
+  max-height:none !important;
+  min-height:0 !important;
+  overflow:auto !important;
+  display:block !important;
+  padding:calc(env(safe-area-inset-top) + 14px) 3vw calc(env(safe-area-inset-bottom) + 18px) !important;
+  background:rgba(2,4,7,.985) !important;
+  border-radius:0 !important;
+  overscroll-behavior:contain !important;
+}
+#modal .design-preview--wenmed .design-preview-image.is-fullscreen > img {
+  display:block !important;
+  width:98vw !important;
+  max-width:none !important;
+  height:auto !important;
+  max-height:none !important;
+  margin:0 auto !important;
+  object-fit:contain !important;
+  cursor:default !important;
+}
+#modal .design-preview--wenmed .design-preview-image.is-fullscreen .design-preview-zoom-controls {
+  display:flex !important;
+}
+@media (max-width:760px) and (pointer:coarse), (pointer:coarse) and (max-height:560px) {
+  #modal .design-preview-layout.design-preview--wenmed:not(.is-fullscreen) {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    width:min(96vw,680px) !important;
+    max-width:96vw !important;
+    max-height:calc(100dvh - 28px) !important;
+    overflow-y:auto !important;
+    gap:12px !important;
+    padding:8px !important;
+  }
+  #modal .design-preview--wenmed:not(.is-fullscreen) .design-preview-image {
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    width:100% !important;
+    height:min(48dvh,430px) !important;
+    max-height:48dvh !important;
+    min-height:0 !important;
+  }
+  #modal .design-preview--wenmed:not(.is-fullscreen) .design-preview-image > img {
+    width:100% !important;
+    height:100% !important;
+    max-height:48dvh !important;
+    object-fit:contain !important;
+  }
+  #modal .design-preview--wenmed:not(.is-fullscreen) .design-preview-copy {
+    max-height:none !important;
+    overflow:visible !important;
+    padding:8px 12px 18px !important;
+  }
+}
+/* The book waits for its cover to decode, then fades in as a single stable first frame. */
+#photobookModal.is-opening .photobook-shell { visibility:hidden !important; }
+#photobookModal.is-opening { background:#05070a !important; }
+#photobookModal.is-phone-landscape {
+  position:fixed !important;
+  inset:0 !important;
+  width:100vw !important;
+  height:100dvh !important;
+  max-height:100dvh !important;
+  padding:0 !important;
+  overflow:hidden !important;
+  border:0 !important;
+  border-radius:0 !important;
+}
+@media (orientation:landscape) and (max-height:560px) and (pointer:coarse) {
+  #photobookModal .photobook-shell {
+    width:100vw !important;
+    height:100dvh !important;
+    max-height:100dvh !important;
+    margin:0 !important;
+    padding:0 !important;
+  }
+  #photobookModal .photobook-stage {
+    inset:0 !important;
+    width:100vw !important;
+    height:100dvh !important;
+    padding:0 !important;
   }
 }
 </style>
