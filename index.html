@@ -1046,7 +1046,7 @@ section.section[id]:target{padding-top:20px!important}
   .photobook-modal{padding:10px}
   .photobook-shell{gap:8px}
   .photobook-stage{padding:4px 0 8px}
-  .book-spread{display:none!important}
+  
   .book-single{width:min(82vw,calc(70vh * .707),460px);max-height:72vh}
   .photobook-footer{flex-wrap:wrap;justify-content:center;gap:8px;padding-top:9px}
   .photobook-help{order:3;flex:0 0 100%;font-size:9px}
@@ -1127,7 +1127,7 @@ body.photobook-immersive{overflow:hidden!important;background:#040609!important}
 .night-lightbox-prev{left:18px}.night-lightbox-next{right:18px}
 .night-lightbox-count{position:absolute;bottom:18px;right:24px;color:#8793a4;font-size:10px;letter-spacing:.16em}
 @media(max-width:760px){
- .book-spread{display:none!important}
+ 
  .book-single{width:min(84vw,calc(80svh * .707),520px)!important;max-height:80svh!important}
  .photobook-close,.photobook-sound{width:38px;height:38px;flex-basis:38px}
  .night-series-heading{display:block}
@@ -1277,7 +1277,7 @@ body.photobook-immersive { overflow:hidden!important; }
 #photobookModal .photobook-exit-tools button { width:44px!important; height:44px!important; }
 @media(max-width:760px){
   #photobookModal .photobook-stage { padding:54px 0 68px!important; }
-  #bookSpread { display:none!important; }
+  
   #bookSingle { width:min(82vw,calc(74svh * .707),460px)!important; max-height:74svh!important; }
   #photobookModal .photobook-footer { left:50%!important; right:auto!important; bottom:66px!important; transform:translateX(-50%)!important; }
   #photobookModal .photobook-controls { bottom:12px!important; width:calc(100% - 26px)!important; justify-content:center!important; }
@@ -1286,6 +1286,179 @@ body.photobook-immersive { overflow:hidden!important; }
 }
 @media(prefers-reduced-motion:reduce){
   #spreadFlipSheet,#singleFlipSheet { transition-duration:.01ms!important; }
+}
+</style>
+
+
+<style id="iphone-mobile-final-refinements">
+/* iPhone home cover: shift the source crop horizontally so the portrait is centred in a narrow viewport. */
+@media (max-width: 760px) {
+  .hero-backdrop {
+    background-position: 62% 39% !important;
+    background-size: cover !important;
+  }
+  .hero { min-height: min(760px, 100svh) !important; }
+  .hero-copy { padding-left: 16px !important; padding-right: 16px !important; }
+}
+
+/* Awards: compact filters and reveal the full list only when requested. */
+.awards-more-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  margin: 18px auto 0; min-height: 42px; padding: 10px 20px;
+  border: 1px solid rgba(194,213,239,.36); border-radius: 999px;
+  background: linear-gradient(135deg,rgba(191,211,239,.15),rgba(255,255,255,.045));
+  color: #dce8f7; font-size: 12px; letter-spacing: .02em; cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, transform .2s ease;
+}
+.awards-more-btn:hover { background: rgba(194,213,239,.2); border-color: rgba(194,213,239,.58); transform: translateY(-1px); }
+.awards-more-btn[hidden] { display: none !important; }
+#honors .award-list { align-items: stretch; }
+@media (max-width: 600px) {
+  #honors { padding-top: 62px !important; padding-bottom: 62px !important; }
+  #honors .award-controls { overflow: visible; }
+  #honors .award-filters {
+    display: flex !important; flex-wrap: nowrap !important; gap: 7px !important;
+    overflow-x: auto !important; max-width: 100%; padding: 2px 1px 8px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  #honors .award-filters::-webkit-scrollbar { display:none; }
+  #honors .award-filter { flex: 0 0 auto; white-space: nowrap; font-size: 10px; padding: 8px 11px; }
+  #honors .award-list { grid-template-columns: 1fr !important; gap: 9px !important; }
+  #honors .award-item { min-height: 0 !important; padding: 13px 14px !important; }
+  #honors .award-name { min-height: 0 !important; padding-right: 86px !important; font-size: 11px !important; }
+  #honors .award-badge { top: 12px !important; right: 12px !important; font-size: 9px !important; }
+  #honors .award-meta { margin-top: 7px !important; }
+}
+
+/* Mobile All view: two compact columns; category views remain one media-and-description row per project. */
+@media (max-width: 560px) {
+  #videoGrid.overview {
+    grid-template-columns: repeat(2, minmax(0,1fr)) !important;
+    gap: 10px !important;
+  }
+  #videoGrid.overview > .video-project-card,
+  #videoGrid.overview > .ai-project-card {
+    display: flex !important; flex-direction: column !important;
+    min-width: 0 !important; height: auto !important; min-height: 0 !important;
+  }
+  #videoGrid.overview .video-project-media { width:100% !important; height:auto !important; aspect-ratio:16/9 !important; }
+  #videoGrid.overview .video-project-media > video { position:absolute !important; inset:0 !important; width:100% !important; height:100% !important; object-fit:contain !important; }
+  #videoGrid.overview .video-project-copy { min-height:58px !important; height:auto !important; flex:0 0 auto !important; padding:9px 10px !important; }
+  #videoGrid.overview .video-project-copy h3 { font-size:11px !important; line-height:1.4 !important; min-height:0 !important; max-height:2.8em !important; }
+  #videoGrid:not(.overview) { grid-template-columns:minmax(0,1fr) !important; gap:10px !important; }
+  #videoGrid:not(.overview) > .video-project-card,
+  #videoGrid:not(.overview) > .ai-project-card {
+    grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr) !important;
+    min-height:0 !important; height:auto !important; border-radius:14px !important;
+  }
+  #videoGrid:not(.overview) .video-project-media,
+  #videoGrid:not(.overview) .ai-portrait .video-project-media {
+    width:100% !important; height:auto !important; min-height:0 !important; max-height:none !important;
+    aspect-ratio:16/9 !important; align-self:center !important;
+  }
+  #videoGrid:not(.overview) .video-project-copy { padding:11px 10px !important; justify-content:center !important; }
+  #videoGrid:not(.overview) .video-project-copy h3 { font-size:12px !important; line-height:1.35 !important; margin-bottom:5px !important; }
+  #videoGrid:not(.overview) .video-project-copy p { font-size:10px !important; line-height:1.55 !important; -webkit-line-clamp:3 !important; }
+  #videoGrid:not(.overview) .video-project-facts { display:none !important; }
+  #projects .collection-tools {
+    flex-wrap: nowrap !important; overflow-x: auto !important; white-space: nowrap;
+    max-width:100%; scrollbar-width:none; -webkit-overflow-scrolling:touch;
+  }
+  #projects .collection-tools::-webkit-scrollbar { display:none; }
+  #projects .collection-tools .filter { flex:0 0 auto; white-space:nowrap; }
+}
+
+/* Keep video and visual-design previews centred inside the iPhone viewport. */
+@media (max-width: 760px) {
+  #modal { padding: 12px !important; place-items: center !important; overflow-y: auto !important; }
+  #modal .modal-inner {
+    width: calc(100vw - 24px) !important; max-width: calc(100vw - 24px) !important;
+    max-height: calc(100svh - 24px) !important; margin: 0 auto !important;
+    left: auto !important; right: auto !important; transform: none !important;
+  }
+  #modalContent { width:100% !important; max-width:100% !important; margin:0 auto !important; }
+  .project-preview-layout {
+    width:100% !important; max-width:100% !important; margin:0 auto !important;
+    grid-template-columns:minmax(0,1fr) !important; gap:12px !important;
+    max-height:calc(100svh - 36px) !important; overflow-y:auto !important; padding:4px !important;
+  }
+  .project-preview-player { width:100% !important; max-width:100% !important; margin:0 auto !important; }
+  .project-preview-player video { width:100% !important; max-width:100% !important; max-height:40svh !important; }
+  .project-preview-copy { width:100% !important; max-width:100% !important; padding:10px 12px 16px !important; }
+  .design-preview-layout {
+    width:100% !important; max-width:100% !important; margin:0 auto !important;
+    grid-template-columns:minmax(0,1fr) !important; gap:12px !important;
+    max-height:calc(100svh - 36px) !important; overflow-y:auto !important; padding:4px !important;
+    position:relative !important; left:auto !important; right:auto !important; transform:none !important;
+  }
+  .design-preview-image { width:100% !important; max-width:100% !important; height:42svh !important; min-height:0 !important; margin:0 auto !important; }
+  .design-preview-image>img { width:100% !important; height:100% !important; max-height:100% !important; object-fit:contain !important; }
+  .design-preview-copy { width:100% !important; max-width:100% !important; max-height:none !important; margin:0 !important; padding:8px 12px 18px !important; }
+}
+
+/* Photography viewer: centre the arrows vertically and place the end-of-series notice in the middle of the screen. */
+@media (max-width: 760px) {
+  .night-lightbox { padding:56px 12px 22px !important; align-items:center !important; }
+  .night-lightbox-layout {
+    width:calc(100vw - 24px) !important; max-width:calc(100vw - 24px) !important;
+    margin:0 auto !important; grid-template-columns:minmax(0,1fr) !important;
+    gap:10px !important; max-height:calc(100svh - 80px) !important;
+  }
+  .night-lightbox-figure { width:100% !important; max-width:100% !important; margin:0 auto !important; }
+  .night-lightbox-figure img { width:100% !important; height:auto !important; max-height:42svh !important; object-fit:contain !important; }
+  .night-lightbox-details { width:100% !important; max-width:100% !important; margin:0 auto !important; padding:14px !important; }
+  .night-lightbox-arrow { top:50% !important; transform:translateY(-50%) !important; width:34px !important; height:48px !important; z-index:100020 !important; }
+  .night-lightbox-prev { left:2px !important; }
+  .night-lightbox-next { right:2px !important; }
+  .night-lightbox-end-notice {
+    position:fixed !important; left:50% !important; top:50% !important; bottom:auto !important;
+    transform:translate(-50%,-50%) scale(.98) !important; z-index:100030 !important;
+    width:max-content !important; max-width:calc(100vw - 46px) !important;
+    padding:12px 18px !important; text-align:center !important; white-space:normal !important;
+    border:1px solid rgba(220,232,248,.35) !important; border-radius:14px !important;
+    background:rgba(7,10,15,.94) !important; box-shadow:0 14px 42px rgba(0,0,0,.45) !important;
+  }
+  .night-lightbox-end-notice.show { transform:translate(-50%,-50%) scale(1) !important; }
+  .night-lightbox-count { bottom:8px !important; right:14px !important; }
+}
+
+/* Contact details stay in their natural order; LinkedIn gets its own final row on iPhone. */
+@media (max-width: 600px) {
+  .contact-links { display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:9px !important; }
+  .contact-link { display:block !important; width:100% !important; max-width:100% !important; text-align:center !important; box-sizing:border-box !important; }
+  .contact-links a[href*="linkedin.com"] { order:99 !important; margin-top:4px !important; }
+}
+
+/* Leicester photobook: two facing pages on iPhone; portrait mode gently recommends landscape. */
+@media (max-width: 760px) {
+  #photobookModal { --mobile-spread-width:min(94vw,calc(76svh * 1.414),1200px); }
+  #photobookModal .photobook-stage { padding:74px 0 88px !important; overflow:visible !important; }
+  #bookSpread {
+     width:var(--mobile-spread-width) !important;
+    aspect-ratio:1.414/1 !important; max-height:76svh !important;
+    margin:0 auto !important; position:relative !important;
+  }
+  #bookSingle {
+    width:calc(var(--mobile-spread-width) / 2) !important;
+    max-height:76svh !important; aspect-ratio:595/842 !important;
+    margin:0 auto !important; position:relative !important;
+  }
+  #photobookModal .photobook-rotate-hint { display:none; }
+  #photobookModal .photobook-footer { left:50% !important; right:auto !important; bottom:64px !important; transform:translateX(-50%) !important; }
+  #photobookModal .photobook-controls { bottom:10px !important; width:calc(100% - 24px) !important; justify-content:center !important; }
+  #photobookModal .photobook-navbtn { min-width:0 !important; flex:1 1 0 !important; max-width:150px !important; padding:9px 10px !important; }
+  #photobookModal .photobook-exit-tools { top:9px !important; right:9px !important; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #photobookModal .photobook-rotate-hint {
+    display:block !important; position:fixed !important; top:51px !important; left:50% !important;
+    transform:translateX(-50%) !important; z-index:100011 !important;
+    width:calc(100% - 104px) !important; max-width:340px !important;
+    padding:7px 10px !important; border:1px solid rgba(210,225,245,.18) !important;
+    border-radius:999px !important; background:rgba(12,17,25,.75) !important;
+    color:rgba(228,236,247,.82) !important; text-align:center !important;
+    font-size:10px !important; line-height:1.45 !important; pointer-events:none !important;
+  }
 }
 </style>
 
@@ -1355,7 +1528,7 @@ body.photobook-immersive { overflow:hidden!important; }
 <div class="award-controls reveal"><div class="award-filters">
 <button class="award-filter active" data-award-filter="all" data-i18n="filterAll" type="button">全部</button><button class="award-filter" data-award-filter="competition" data-i18n="filterCompetition" type="button">竞赛与比赛</button><button class="award-filter" data-award-filter="institution" data-i18n="filterInstitution" type="button">校级荣誉</button><button class="award-filter" data-award-filter="service" data-i18n="filterService" type="button">志愿表彰</button><button class="award-filter" data-award-filter="certificate" data-i18n="filterCertificate" type="button">资质证书</button>
 </div></div>
-<div aria-live="polite" class="award-summary" id="awardSummary">45 项记录</div><div class="award-list" id="awardList"></div>
+<div aria-live="polite" class="award-summary" id="awardSummary">45 项记录</div><div class="award-list" id="awardList"></div><button class="awards-more-btn" id="awardsMore" type="button" hidden>查看更多</button>
 </section>
 <section class="section wrap" id="projects">
 <div class="section-head reveal"><div><div class="kicker" data-i18n="projectsKicker">06 / 视频与数字创作 · VIDEO &amp; DIGITAL WORK</div><h2 data-i18n="projectsTitle">视频与数字创作</h2></div></div>
@@ -1526,6 +1699,7 @@ body.photobook-immersive { overflow:hidden!important; }
       <button class="photobook-close" id="photobookClose" type="button" aria-label="Close photobook" title="Close">×</button>
     </div>
     <div class="photobook-stage" id="photobookStage">
+      <div class="photobook-rotate-hint" id="photobookRotateHint" aria-live="polite">建议将 iPhone 横屏观看，获得更完整的双页阅读体验。</div>
       <div class="book-spread" id="bookSpread" aria-label="Open book spread">
         <div class="book-page left" id="spreadLeft"><img id="spreadLeftImage" alt="Left page"></div>
         <div class="book-page right" id="spreadRight"><img id="spreadRightImage" alt="Right page"></div>
@@ -1849,6 +2023,8 @@ const translations = {"zh":{"pageTitle":"翁一涵｜个人简历与作品集","
 const awards = [{"category":"competition","nameZh":"全国大学生创新创业能力大赛","nameEn":"National College Students’ Innovation and Entrepreneurship Ability Competition","resultZh":"一等奖","resultEn":"First Prize","date":"2024.10","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"中国大学生广告艺术节学院奖","nameEn":"China College Student Advertising Festival · Academy Award","resultZh":"优秀类","resultEn":"Excellence Category","date":"2025.12","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"第五届“外教社·词达人杯”全国大学生英语词汇能力大赛","nameEn":"5th SFLEP VocabGo National College English Vocabulary Ability Competition","resultZh":"二等奖","resultEn":"Second Prize","date":"2025.06","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"第六届“外教社·词达人杯”全国大学生英语词汇能力大赛","nameEn":"6th SFLEP VocabGo National College English Vocabulary Ability Competition","resultZh":"一等奖","resultEn":"First Prize","date":"2026.06","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"第十届“复旦社杯”全国大学生英语词汇竞赛","nameEn":"10th Fudan Society Cup National College English Vocabulary Competition","resultZh":"三等奖","resultEn":"Third Prize","date":"2025.05","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"大学生网络安全知识竞赛","nameEn":"College Students’ Cybersecurity Knowledge Competition","resultZh":"荣誉证书","resultEn":"Certificate of Recognition","date":"2023.11","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"全国大学生普通话大赛","nameEn":"National College Students’ Mandarin Competition","resultZh":"优秀奖","resultEn":"Merit Award","date":"2024.09","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"第二届全国大学生传统文化水平竞赛","nameEn":"2nd National College Students’ Traditional Culture Proficiency Competition","resultZh":"荣誉证书","resultEn":"Certificate of Recognition","date":"2024.11","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"全国大学生礼仪文化水平竞赛","nameEn":"National College Students’ Etiquette Culture Proficiency Competition","resultZh":"荣誉证书","resultEn":"Certificate of Recognition","date":"2024.11","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"全国大学生传统文化知识竞赛","nameEn":"National College Students’ Traditional Culture Knowledge Competition","resultZh":"优秀学员称号","resultEn":"Outstanding Participant","date":"2023.11","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"全国大学生心理健康知识科普活动","nameEn":"National College Students’ Mental Health Knowledge Outreach Activity","resultZh":"优秀学员称号","resultEn":"Outstanding Participant","date":"2023.11","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"全国大学生禁毒教育知识科普活动","nameEn":"National College Students’ Anti-Drug Education Knowledge Outreach Activity","resultZh":"优秀学员称号","resultEn":"Outstanding Participant","date":"2023.12","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"全国大学生普法知识科普活动","nameEn":"National College Students’ Legal Literacy Knowledge Outreach Activity","resultZh":"优秀学员称号","resultEn":"Outstanding Participant","date":"2023.12","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"全国大学心理健康知识科普活动","nameEn":"National University Mental Health Knowledge Outreach Activity","resultZh":"优秀学员荣誉证书","resultEn":"Certificate of Outstanding Participant","date":"2024.11","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"全国大学生英语竞赛","nameEn":"National English Competition for College Students","resultZh":"参赛证书","resultEn":"Certificate of Participation","date":"2025.04","levelZh":"国家级","levelEn":"National"},{"category":"certificate","nameZh":"全国大学英语四级考试","nameEn":"College English Test Band 4 (CET-4)","resultZh":"证书","resultEn":"Certificate","date":"2024.06","levelZh":"国家级","levelEn":"National"},{"category":"certificate","nameZh":"普通话水平测试","nameEn":"Mandarin Proficiency Test","resultZh":"二甲证书","resultEn":"Level 2-A Certificate","date":"2024.01","levelZh":"国家级","levelEn":"National"},{"category":"certificate","nameZh":"浙江省计算机二级","nameEn":"Zhejiang Provincial Computer Level II Certificate","resultZh":"证书","resultEn":"Certificate","date":"2026.06","levelZh":"省级","levelEn":"Provincial"},{"category":"competition","nameZh":"第九届“LSCAT”杯浙江省笔译大赛","nameEn":"9th LSCAT Zhejiang Provincial Translation Competition","resultZh":"英译汉二等奖","resultEn":"Second Prize · English to Chinese","date":"2024.06","levelZh":"省级","levelEn":"Provincial"},{"category":"competition","nameZh":"大学生用药知识科普活动","nameEn":"College Students’ Medication Knowledge Outreach Activity","resultZh":"优秀学员称号","resultEn":"Outstanding Participant","date":"2024.03","levelZh":"市级","levelEn":"Municipal"},{"category":"competition","nameZh":"大学生营养健康知识科普活动","nameEn":"College Students’ Nutrition and Health Knowledge Outreach Activity","resultZh":"优秀学员称号","resultEn":"Outstanding Participant","date":"2024.03","levelZh":"市级","levelEn":"Municipal"},{"category":"competition","nameZh":"大学生疾病预防知识科普活动","nameEn":"College Students’ Disease Prevention Knowledge Outreach Activity","resultZh":"优秀学员称号","resultEn":"Outstanding Participant","date":"2024.03","levelZh":"市级","levelEn":"Municipal"},{"category":"competition","nameZh":"温州商学院汉字英雄大赛","nameEn":"Wenzhou Business College Chinese Character Hero Competition","resultZh":"第一名 / 一等奖","resultEn":"1st Place / First Prize","date":"2024.09","levelZh":"校级","levelEn":"University"},{"category":"institution","nameZh":"温州商学院学业奖学金","nameEn":"Wenzhou Business College Academic Scholarship","resultZh":"二等奖","resultEn":"Second Prize","date":"2024.12","levelZh":"校级","levelEn":"University"},{"category":"institution","nameZh":"温州商学院学业奖学金","nameEn":"Wenzhou Business College Academic Scholarship","resultZh":"一等奖","resultEn":"First Prize","date":"2025.12","levelZh":"校级","levelEn":"University"},{"category":"institution","nameZh":"温州商学院学生优秀个人","nameEn":"Outstanding Individual Student · Wenzhou Business College","resultZh":"三好学生","resultEn":"Merit Student","date":"2024.12","levelZh":"校级","levelEn":"University"},{"category":"institution","nameZh":"温州商学院学生优秀个人","nameEn":"Outstanding Individual Student · Wenzhou Business College","resultZh":"三好学生","resultEn":"Merit Student","date":"2025.12","levelZh":"校级","levelEn":"University"},{"category":"competition","nameZh":"亚太AI短剧大赛","nameEn":"Asia-Pacific AI Short Drama Competition","resultZh":"参与奖","resultEn":"Participation Award","date":"2025.11","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"浙江省国际大学生创新大赛院级选拔赛","nameEn":"Zhejiang International College Students’ Innovation Competition · College Selection","resultZh":"二等奖","resultEn":"Second Prize","date":"2025.06","levelZh":"省级","levelEn":"Provincial"},{"category":"competition","nameZh":"浙江省国际大学生创新大赛院级选拔赛","nameEn":"Zhejiang International College Students’ Innovation Competition · College Selection","resultZh":"入围奖","resultEn":"Finalist Award","date":"2025.06","levelZh":"省级","levelEn":"Provincial"},{"category":"service","nameZh":"温州铁路南站","nameEn":"Wenzhou Railway South Station","resultZh":"最美志愿者称号","resultEn":"Most Beautiful Volunteer","date":"2024.11","levelZh":"市级","levelEn":"Municipal"},{"category":"service","nameZh":"乐清农商银行杯2026乐清马拉松","nameEn":"Yueqing Rural Commercial Bank Cup 2026 Yueqing Marathon","resultZh":"优秀志愿者称号","resultEn":"Outstanding Volunteer","date":"2026.03.22","levelZh":"市级","levelEn":"Municipal"},{"category":"service","nameZh":"“缘起/看见”公益活动","nameEn":"“Origins / Seeing” Public Welfare Activity","resultZh":"优秀志愿者称号","resultEn":"Outstanding Volunteer","date":"2024.10","levelZh":"市级","levelEn":"Municipal"},{"category":"service","nameZh":"“环益童行”公益活动","nameEn":"“Eco Care for Children” Public Welfare Activity","resultZh":"优秀志愿者称号","resultEn":"Outstanding Volunteer","date":"2024.12","levelZh":"市级","levelEn":"Municipal"},{"category":"service","nameZh":"“伴我童行”公益活动","nameEn":"“Walk with Children” Public Welfare Activity","resultZh":"优秀志愿者称号","resultEn":"Outstanding Volunteer","date":"2025.05","levelZh":"市级","levelEn":"Municipal"},{"category":"certificate","nameZh":"中国红十字救护员","nameEn":"Red Cross First Aider","resultZh":"证书","resultEn":"Certificate","date":"2025.01","levelZh":"国家级","levelEn":"National"},{"category":"competition","nameZh":"南白象街道“象宝”IP设计","nameEn":"Nanbaixiang Subdistrict “Xiangbao” IP Design","resultZh":"入围奖","resultEn":"Finalist Award","date":"2024.12","levelZh":"市级","levelEn":"Municipal"},{"category":"institution","nameZh":"温州商学院“宣传大使”","nameEn":"Publicity Ambassador · Wenzhou Business College","resultZh":"称号","resultEn":"Title","date":"2025.01","levelZh":"校级","levelEn":"University"},{"category":"institution","nameZh":"温州商学院“优秀毕业生”","nameEn":"Outstanding Graduate · Wenzhou Business College","resultZh":"称号","resultEn":"Title","date":"2026.06","levelZh":"校级","levelEn":"University"},{"category":"competition","nameZh":"温州商学院传媒与设计艺术学院孔凤春品牌创意大赛","nameEn":"Kong Fengchun Brand Creative Competition · School of Media, Design and Arts, Wenzhou Business College","resultZh":"优胜奖","resultEn":"Merit Award","date":"2025.09","levelZh":"校级","levelEn":"University"},{"category":"institution","nameZh":"“光盘行动达人”","nameEn":"“Clean Plate Campaign” Advocate","resultZh":"称号","resultEn":"Recognition","date":"2024","levelZh":"","levelEn":""},{"category":"institution","nameZh":"英国德蒙福特大学“中国学生大使”","nameEn":"Chinese Student Ambassador · De Montfort University","resultZh":"称号","resultEn":"Title","date":"2026","levelZh":"校级","levelEn":"University"}];
 let language = 'zh';
 let activeAwardFilter = 'all';
+let awardsExpanded = false;
+const AWARDS_PREVIEW_COUNT = 6;
 const $ = (selector, root=document) => root.querySelector(selector);
 const $$ = (selector, root=document) => [...root.querySelectorAll(selector)];
 
@@ -1915,8 +2091,9 @@ function renderAwards() {
   if (!list.length) {
     const empty = document.createElement('div'); empty.className = 'empty-awards'; empty.textContent = translations[language].noAwards; $('#awardList').append(empty);
   } else {
+    const visibleList = awardsExpanded ? list : list.slice(0, AWARDS_PREVIEW_COUNT);
     const fragment = document.createDocumentFragment();
-    list.forEach(a => {
+    visibleList.forEach(a => {
       const card = document.createElement('article'); card.className = 'award-item';
       const name = document.createElement('div'); name.className = 'award-name'; name.textContent = language === 'zh' ? a.nameZh : a.nameEn;
       const badge = document.createElement('div'); badge.className = 'award-badge ' + (a.levelZh === '国家级' ? 'badge-nat' : a.levelZh === '省级' ? 'badge-prov' : a.levelZh === '市级' ? 'badge-city' : 'badge-school');
@@ -1929,6 +2106,14 @@ function renderAwards() {
     $('#awardList').append(fragment);
   }
   $('#awardSummary').textContent = `${list.length} ${translations[language].awardsCount}`;
+  const moreButton = $('#awardsMore');
+  if (moreButton) {
+    moreButton.hidden = list.length <= AWARDS_PREVIEW_COUNT;
+    moreButton.textContent = awardsExpanded
+      ? (language === 'zh' ? '收起' : 'Show less')
+      : (language === 'zh' ? `查看更多（还有 ${Math.max(0, list.length - AWARDS_PREVIEW_COUNT)} 项）` : `View more (${Math.max(0, list.length - AWARDS_PREVIEW_COUNT)} more)`);
+    moreButton.setAttribute('aria-expanded', String(awardsExpanded));
+  }
 }
 
 $('#lang').addEventListener('click', () => applyLanguage(language === 'zh' ? 'en' : 'zh'));
@@ -1941,8 +2126,9 @@ $$('.navlinks a').forEach(a => a.addEventListener('click', event => {
 }));
 $$('.award-filter').forEach(btn => btn.addEventListener('click', () => {
   $$('.award-filter').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active'); activeAwardFilter = btn.dataset.awardFilter; renderAwards();
+  btn.classList.add('active'); activeAwardFilter = btn.dataset.awardFilter; awardsExpanded = false; renderAwards();
 }));
+$('#awardsMore')?.addEventListener('click', () => { awardsExpanded = !awardsExpanded; renderAwards(); });
 
 
 // Restore the cursor-following glow from the original portfolio.
@@ -2908,17 +3094,18 @@ if (languageButton) languageButton.addEventListener('click', () => {
     next.disabled = busy || pageIndex >= 35;
     if (pageIndex === 0) status.textContent = label('photobookCoverStatus', 'FRONT COVER');
     else if (pageIndex === 35) status.textContent = label('photobookBackStatus', 'BACK COVER');
-    else if (mobile()) status.textContent = language === 'zh'
-      ? `第 ${String(pageIndex).padStart(2, '0')} / 34 页`
-      : `PAGE ${String(pageIndex).padStart(2, '0')} / 34`;
     else status.textContent = `${String(pageIndex).padStart(2, '0')}–${String(pageIndex + 1).padStart(2, '0')} / 34`;
+    const rotateHint = document.getElementById('photobookRotateHint');
+    if (rotateHint) rotateHint.textContent = language === 'zh'
+      ? '建议将 iPhone 横屏观看，获得更完整的双页阅读体验。'
+      : 'Rotate your iPhone to landscape for a more comfortable two-page reading view.';
     previous.setAttribute('aria-label', label('photobookPrevious', 'Previous page'));
     next.setAttribute('aria-label', label('photobookNext', 'Next page'));
     updateSoundButton();
   }
 
   function render() {
-    const useSingle = mobile() || pageIndex === 0 || pageIndex === 35;
+    const useSingle = pageIndex === 0 || pageIndex === 35;
     clearSheet(spreadSheet);
     clearSheet(singleSheet);
     if (useSingle) {
@@ -2932,7 +3119,7 @@ if (languageButton) languageButton.addEventListener('click', () => {
       setImage(spreadRight, pageIndex + 1);
     }
     updateControls();
-    const upcoming = mobile() ? pageIndex + 1 : (pageIndex === 0 ? 1 : pageIndex === 35 ? 34 : pageIndex + 2);
+    const upcoming = pageIndex === 0 ? 1 : pageIndex === 35 ? 34 : pageIndex + 2;
     preload(upcoming);
   }
 
@@ -3050,7 +3237,14 @@ if (languageButton) languageButton.addEventListener('click', () => {
     if (token !== animationToken || !modal.classList.contains('open')) return;
     spread.style.display = 'none';
     single.style.display = 'block';
-    if (openingFrontCover && !mobile()) {
+    if (openingFrontCover && mobile()) {
+      // Mobile uses the same two-page spread as desktop: the back of the cover
+      // becomes the left page (01), while page 02 is already waiting on the right.
+      spread.style.display = 'block';
+      setImage(spreadLeft, -1);
+      setImage(spreadRight, 2);
+    }
+    if (openingFrontCover) {
       single.dataset.coverOpening = 'true';
       single.style.setProperty('transition', 'transform .88s cubic-bezier(.48,.06,.18,1)', 'important');
       single.style.setProperty('transform', 'none', 'important');
@@ -3101,13 +3295,13 @@ if (languageButton) languageButton.addEventListener('click', () => {
     let destination;
     if (direction === 'next') {
       if (pageIndex >= 35) return;
-      destination = mobile() ? pageIndex + 1 : (pageIndex === 0 ? 1 : pageIndex === 33 ? 35 : pageIndex + 2);
+      destination = pageIndex === 0 ? 1 : (pageIndex === 33 ? 35 : pageIndex + 2);
     } else {
       if (pageIndex <= 0) return;
-      destination = mobile() ? pageIndex - 1 : (pageIndex === 35 ? 33 : pageIndex === 1 ? 0 : pageIndex - 2);
+      destination = pageIndex === 35 ? 33 : (pageIndex === 1 ? 0 : pageIndex - 2);
     }
     playPageSound();
-    if (mobile() || pageIndex === 0 || pageIndex === 35 || destination === 0) {
+    if (pageIndex === 0 || pageIndex === 35 || destination === 0) {
       animateSingle(destination, direction);
     } else {
       animateSpread(destination, direction);
@@ -3579,7 +3773,7 @@ if (languageButton) languageButton.addEventListener('click', () => {
   #videoGrid:not(.overview) > .video-project-card,#videoGrid:not(.overview) > .ai-project-card{grid-template-columns:1fr!important;}
   #videoGrid:not(.overview) .video-project-media,#videoGrid:not(.overview) .ai-portrait .video-project-media{height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:16/9!important;}
   #videoGrid:not(.overview) .video-project-copy{padding:16px!important;}
-  #bookSpread{display:none!important;}
+  
   #bookSingle{width:min(84vw,calc(78svh * .707),500px)!important;max-height:78svh!important;}
   #singleFlipSheet{width:100%!important;}
   .photobook-stage{overflow:hidden!important;}
@@ -3679,4 +3873,298 @@ if (languageButton) languageButton.addEventListener('click', () => {
 .badge-city { color:#92e0b1 !important; background:rgba(61,184,116,.14) !important; border-color:rgba(111,220,157,.32) !important; }
 .badge-school { color:#d0b2ff !important; background:rgba(153,106,235,.16) !important; border-color:rgba(183,146,255,.36) !important; }
 </style>
+
+<style id="iphone-layout-final-override">
+/* iPhone: centre the portrait crop without changing the desktop hero. */
+@media (max-width: 760px) {
+  .hero-backdrop {
+    background-position: 62% 36% !important;
+    background-size: cover !important;
+  }
+  .hero { min-height: min(760px, 100svh) !important; }
+  .hero-copy { padding-left: 16px !important; padding-right: 16px !important; }
+}
+
+/* Keep the awards preview compact, with a clearly visible expand control. */
+.awards-more-btn {
+  display: flex !important;
+  width: max-content !important;
+  max-width: 100% !important;
+  margin: 16px auto 0 !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.awards-more-btn[hidden] { display: none !important; }
+
+@media (max-width: 560px) {
+  #honors { padding-top: 52px !important; padding-bottom: 52px !important; }
+  #honors .award-list { grid-template-columns: minmax(0,1fr) !important; gap: 8px !important; }
+  #honors .award-item { min-height: 0 !important; padding: 12px 13px !important; }
+  #honors .award-name { min-height: 0 !important; padding-right: 88px !important; font-size: 11px !important; }
+  #honors .award-meta { margin-top: 5px !important; }
+
+  /* The all-projects view is a compact two-column thumbnail wall. */
+  #videoGrid.overview {
+    display: grid !important;
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+    gap: 9px !important;
+    margin-top: 12px !important;
+  }
+  #videoGrid.overview > .video-project-card,
+  #videoGrid.overview > .ai-project-card {
+    display: flex !important;
+    flex-direction: column !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+  #videoGrid.overview .video-project-media {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    aspect-ratio: 16/9 !important;
+  }
+  #videoGrid.overview .video-project-media > video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+  }
+  #videoGrid.overview .video-project-copy {
+    min-height: 54px !important;
+    height: auto !important;
+    flex: 0 0 auto !important;
+    padding: 8px 9px !important;
+  }
+  #videoGrid.overview .video-project-copy h3 {
+    min-height: 0 !important;
+    max-height: 2.8em !important;
+    font-size: 10.5px !important;
+    line-height: 1.4 !important;
+  }
+
+  /* Each selected category is one compact row: poster left, text right. */
+  #videoGrid:not(.overview) {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr) !important;
+    gap: 10px !important;
+    margin-top: 12px !important;
+  }
+  #videoGrid:not(.overview) > .video-project-card,
+  #videoGrid:not(.overview) > .ai-project-card {
+    display: grid !important;
+    grid-template-columns: minmax(0,.88fr) minmax(0,1.12fr) !important;
+    grid-column: 1 / -1 !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    aspect-ratio: auto !important;
+    overflow: hidden !important;
+    border-radius: 13px !important;
+  }
+  #videoGrid:not(.overview) .video-project-media {
+    position: relative !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: 16/9 !important;
+    align-self: center !important;
+    overflow: hidden !important;
+  }
+  #videoGrid:not(.overview) .video-project-media > video {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    object-fit: contain !important;
+    object-position: center !important;
+  }
+  #videoGrid:not(.overview) .video-project-copy {
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 10px 9px !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+  }
+  #videoGrid:not(.overview) .video-project-copy h3 {
+    font-size: 11.5px !important;
+    line-height: 1.35 !important;
+    margin: 0 0 4px !important;
+  }
+  #videoGrid:not(.overview) .video-project-copy p {
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical !important;
+    -webkit-line-clamp: 3 !important;
+    overflow: hidden !important;
+    font-size: 9.5px !important;
+    line-height: 1.5 !important;
+    max-height: 4.5em !important;
+  }
+  #videoGrid:not(.overview) .video-project-facts { display: none !important; }
+  .video-play-hint { display: none !important; }
+  #projects { padding-top: 54px !important; padding-bottom: 54px !important; }
+  #projects .section-head { margin-bottom: 20px !important; }
+  #projects .collection-tools {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 7px !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+    padding-bottom: 6px !important;
+    scrollbar-width: none !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  #projects .collection-tools::-webkit-scrollbar { display:none !important; }
+  #projects .collection-tools .filter { flex: 0 0 auto !important; white-space: nowrap !important; }
+}
+
+/* Video and visual-design previews must stay centred in the iPhone viewport. */
+@media (max-width: 760px) {
+  #modal {
+    padding: 10px !important;
+    place-items: center !important;
+    overflow-y: auto !important;
+  }
+  #modal .modal-inner {
+    position: relative !important;
+    left: auto !important;
+    right: auto !important;
+    transform: none !important;
+    width: calc(100vw - 20px) !important;
+    max-width: calc(100vw - 20px) !important;
+    max-height: calc(100svh - 20px) !important;
+    margin: 0 auto !important;
+  }
+  #modalContent { width:100% !important; max-width:100% !important; margin:0 auto !important; }
+  .project-preview-layout,
+  .design-preview-layout {
+    position: relative !important;
+    left: auto !important;
+    right: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    grid-template-columns: minmax(0,1fr) !important;
+    gap: 10px !important;
+    padding: 4px !important;
+    max-height: calc(100svh - 32px) !important;
+    overflow-y: auto !important;
+  }
+  .project-preview-player { width:100% !important; max-width:100% !important; margin:0 auto !important; }
+  .project-preview-player video { width:100% !important; max-width:100% !important; max-height:38svh !important; margin:0 auto !important; }
+  .project-preview-copy,
+  .design-preview-copy { width:100% !important; max-width:100% !important; margin:0 auto !important; padding:10px 12px 16px !important; }
+  .design-preview-image { width:100% !important; max-width:100% !important; height:40svh !important; min-height:0 !important; margin:0 auto !important; }
+  .design-preview-image > img { width:100% !important; height:100% !important; max-height:100% !important; object-fit:contain !important; }
+}
+
+/* Photography lightboxes: vertically centred navigation and a centred final-photo notice. */
+@media (max-width: 760px) {
+  .night-lightbox { padding:54px 12px 18px !important; place-items:center !important; }
+  .night-lightbox-layout {
+    width:calc(100vw - 24px) !important;
+    max-width:calc(100vw - 24px) !important;
+    margin:0 auto !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:9px !important;
+    max-height:calc(100svh - 72px) !important;
+  }
+  .night-lightbox-figure img { max-height:40svh !important; margin:0 auto !important; }
+  .night-lightbox-arrow { top:50% !important; transform:translateY(-50%) !important; }
+  .night-lightbox-end-notice {
+    position:fixed !important; left:50% !important; top:50% !important; bottom:auto !important;
+    transform:translate(-50%,-50%) !important;
+    width:max-content !important; max-width:calc(100vw - 48px) !important;
+    text-align:center !important; white-space:normal !important;
+    padding:12px 16px !important; z-index:100030 !important;
+  }
+  .night-lightbox-end-notice.show { transform:translate(-50%,-50%) !important; }
+}
+
+/* Contact links stack cleanly on iPhone; LinkedIn is always the last item. */
+@media (max-width: 600px) {
+  .contact-links { display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:9px !important; }
+  .contact-link { display:block !important; width:100% !important; max-width:100% !important; text-align:center !important; box-sizing:border-box !important; }
+  .contact-links a[href*="linkedin.com"] { order:99 !important; margin-top:4px !important; }
+}
+
+/* Leicester book on iPhone: keep the runtime's display state, but use a true two-page spread.
+   In portrait it remains readable with a rotate hint; landscape uses the available screen height. */
+@media (max-width: 760px) {
+  #photobookModal .photobook-shell { width:100vw !important; height:100svh !important; }
+  #photobookModal .photobook-stage {
+    position:relative !important;
+    flex:1 1 auto !important;
+    width:100% !important;
+    min-height:0 !important;
+    padding:50px 8px 50px !important;
+    overflow:visible !important;
+    display:grid !important;
+    place-items:center !important;
+  }
+  #photobookModal { --iphone-book-spread-width:min(96vw,calc(74svh * 1.414),1200px); }
+  #bookSpread {
+    width:var(--iphone-book-spread-width) !important;
+    aspect-ratio:1.414 / 1 !important;
+    max-height:74svh !important;
+    margin:0 auto !important;
+    position:relative !important;
+    transform:none !important;
+  }
+  #bookSingle {
+    width:calc(var(--iphone-book-spread-width) / 2) !important;
+    aspect-ratio:595 / 842 !important;
+    max-height:74svh !important;
+    margin:0 auto !important;
+    position:relative !important;
+    transform-style:preserve-3d !important;
+  }
+  #bookSpread .book-page { width:50% !important; height:100% !important; }
+  #bookSpread .book-page.left { left:0 !important; }
+  #bookSpread .book-page.right { left:50% !important; }
+  #spreadFlipSheet { left:50% !important; width:50% !important; transform-origin:left center !important; }
+  #spreadFlipSheet.reverse { left:0 !important; transform-origin:right center !important; }
+  #singleFlipSheet { left:0 !important; width:100% !important; }
+  #photobookModal .photobook-footer { bottom:12px !important; right:14px !important; }
+  #photobookModal .photobook-rotate-hint { display:none; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #photobookModal .photobook-rotate-hint {
+    display:block !important;
+    position:fixed !important;
+    top:52px !important;
+    left:50% !important;
+    transform:translateX(-50%) !important;
+    z-index:100011 !important;
+    width:calc(100% - 104px) !important;
+    max-width:340px !important;
+    padding:7px 10px !important;
+    border:1px solid rgba(210,225,245,.2) !important;
+    border-radius:999px !important;
+    background:rgba(12,17,25,.82) !important;
+    color:rgba(228,236,247,.9) !important;
+    text-align:center !important;
+    font-size:10px !important;
+    line-height:1.45 !important;
+    pointer-events:none !important;
+  }
+}
+@media (max-width: 760px) and (orientation: landscape) {
+  #photobookModal .photobook-rotate-hint { display:none !important; }
+  #photobookModal { --iphone-book-spread-width:min(96vw,calc(74svh * 1.414),1200px); }
+  #photobookModal .photobook-stage { padding:48px 6px 48px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #spreadFlipSheet,#singleFlipSheet { transition-duration:.01ms !important; }
+}
+</style>
+
 </body></html>
