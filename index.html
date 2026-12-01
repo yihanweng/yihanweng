@@ -3083,6 +3083,16 @@ translations.en.aeVideoTools = 'Adobe After Effects';
     const isTallIPBoard = isWencyProject || isWenMedProject;
     let wenMedZoom = 1;
     let wenMedZoomLabel = null;
+    const isMobileTouch = window.matchMedia('(max-width:760px) and (pointer:coarse), (pointer:coarse) and (max-height:560px)').matches;
+    const wenMedFitWidth = () => {
+      if (!mainImage.naturalWidth || !mainImage.naturalHeight) return window.innerWidth * .92;
+      // Fit the complete tall artwork inside the phone viewport before allowing zoom.
+      const fitScale = Math.min(
+        window.innerWidth * .92 / mainImage.naturalWidth,
+        window.innerHeight * .84 / mainImage.naturalHeight
+      );
+      return Math.round(mainImage.naturalWidth * fitScale * wenMedZoom);
+    };
     if (isWencyProject) layout.classList.add('design-preview--wency');
     if (isWenMedProject) layout.classList.add('design-preview--wenmed');
     const visual = document.createElement('div');
@@ -3106,7 +3116,7 @@ translations.en.aeVideoTools = 'Adobe After Effects';
       const sizeImage = () => {
         if (!mainImage.naturalWidth || !mainImage.naturalHeight) return;
         const targetWidth = isWenMedProject
-          ? window.innerWidth * .98 * wenMedZoom
+          ? (isMobileTouch ? wenMedFitWidth() : window.innerWidth * .98 * wenMedZoom)
           : isTallIPBoard
             ? window.innerWidth * .94
             : Math.min(window.innerWidth * .88, Math.max(800, mainImage.naturalWidth));
@@ -3176,7 +3186,7 @@ translations.en.aeVideoTools = 'Adobe After Effects';
         wenMedZoom = Math.max(1, Math.min(2.5, Math.round(value * 100) / 100));
         wenMedZoomLabel.textContent = `${Math.round(wenMedZoom * 100)}%`;
         if (!visual.classList.contains('is-fullscreen') || !mainImage.naturalWidth) return;
-        const targetWidth = Math.round(window.innerWidth * .98 * wenMedZoom);
+        const targetWidth = isMobileTouch ? wenMedFitWidth() : Math.round(window.innerWidth * .98 * wenMedZoom);
         mainImage.style.setProperty('width', `${targetWidth}px`, 'important');
         mainImage.style.setProperty('height', 'auto', 'important');
         mainImage.style.setProperty('max-width', 'none', 'important');
@@ -3187,7 +3197,7 @@ translations.en.aeVideoTools = 'Adobe After Effects';
       }
       window.addEventListener('resize', () => {
         if (!visual.classList.contains('is-fullscreen') || !mainImage.naturalWidth) return;
-        const targetWidth = Math.round(window.innerWidth * .98 * wenMedZoom);
+        const targetWidth = isMobileTouch ? wenMedFitWidth() : Math.round(window.innerWidth * .98 * wenMedZoom);
         mainImage.style.setProperty('width', `${targetWidth}px`, 'important');
       }, {passive:true});
     }
@@ -3208,7 +3218,7 @@ translations.en.aeVideoTools = 'Adobe After Effects';
     function render() {
       mainImage.src = images[index].getAttribute('data-fullsrc') || images[index].src;
       mainImage.alt = images[index].alt || '';
-      if (visual.classList.contains('is-fullscreen')) { mainImage.onload = () => { const w = isWenMedProject ? window.innerWidth * .98 * wenMedZoom : isTallIPBoard ? window.innerWidth * .94 : Math.min(window.innerWidth * .88, Math.max(800, mainImage.naturalWidth)); mainImage.style.setProperty('width', `${w}px`, 'important'); mainImage.style.setProperty('height', 'auto', 'important'); mainImage.style.setProperty('max-width', 'none', 'important'); mainImage.style.setProperty('max-height', 'none', 'important'); }; }
+      if (visual.classList.contains('is-fullscreen')) { mainImage.onload = () => { const w = isWenMedProject ? (isMobileTouch ? wenMedFitWidth() : window.innerWidth * .98 * wenMedZoom) : isTallIPBoard ? window.innerWidth * .94 : Math.min(window.innerWidth * .88, Math.max(800, mainImage.naturalWidth)); mainImage.style.setProperty('width', `${w}px`, 'important'); mainImage.style.setProperty('height', 'auto', 'important'); mainImage.style.setProperty('max-width', 'none', 'important'); mainImage.style.setProperty('max-height', 'none', 'important'); }; }
       count.textContent = `${index + 1} / ${images.length}`;
       previous.style.visibility = images.length > 1 ? 'visible' : 'hidden';
       next.style.visibility = images.length > 1 ? 'visible' : 'hidden';
@@ -5568,5 +5578,125 @@ if (languageButton) languageButton.addEventListener('click', () => {
   }
 }
 </style>
+
+
+
+<style id="mobile-artwork-fit-and-scroll-motion">
+/* Phone only: fit the complete tall WenMed IP board on screen in fullscreen mode.
+   Zoom controls can then enlarge it deliberately; no portrait artwork is cropped. */
+@media (max-width:760px) and (pointer:coarse), (pointer:coarse) and (max-height:560px) {
+  #modal .design-preview--wenmed .design-preview-image.is-fullscreen {
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    overflow:auto !important;
+    padding:calc(env(safe-area-inset-top) + 54px) 4vw calc(env(safe-area-inset-bottom) + 18px) !important;
+    box-sizing:border-box !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image.is-fullscreen > img {
+    display:block !important;
+    height:auto !important;
+    max-width:92vw !important;
+    max-height:84dvh !important;
+    object-fit:contain !important;
+    flex:0 0 auto !important;
+    margin:auto !important;
+  }
+  #modal .design-preview--wenmed .design-preview-image.is-fullscreen .design-preview-zoom-controls {
+    position:fixed !important;
+    top:max(8px,env(safe-area-inset-top)) !important;
+    left:8px !important;
+    z-index:5200 !important;
+    display:flex !important;
+    gap:5px !important;
+    padding:5px !important;
+    border:1px solid rgba(255,255,255,.24) !important;
+    border-radius:12px !important;
+    background:rgba(8,12,18,.88) !important;
+    backdrop-filter:blur(12px) !important;
+  }
+  #modal .design-preview--wenmed .design-preview-zoom-controls button {
+    min-width:34px !important;
+    height:34px !important;
+    padding:0 8px !important;
+    border:1px solid rgba(255,255,255,.25) !important;
+    border-radius:8px !important;
+    background:#ffffff12 !important;
+    color:#fff !important;
+    font-size:14px !important;
+  }
+  /* Reveal motion is restored on phones, but only for elements entering the viewport. */
+  .reveal:not(.visible) {
+    opacity:0 !important;
+    visibility:visible !important;
+    transform:translate3d(0,26px,0) scale(.99) !important;
+    filter:blur(2px) !important;
+    transition:opacity .68s cubic-bezier(.2,.75,.25,1),
+               transform .68s cubic-bezier(.2,.75,.25,1),
+               filter .68s cubic-bezier(.2,.75,.25,1) !important;
+    will-change:opacity,transform;
+  }
+  .reveal.visible {
+    opacity:1 !important;
+    visibility:visible !important;
+    transform:translate3d(0,0,0) scale(1) !important;
+    filter:blur(0) !important;
+  }
+  .reveal.mobile-reveal-from-left:not(.visible) { transform:translate3d(-22px,12px,0) scale(.99) !important; }
+  .reveal.mobile-reveal-from-right:not(.visible) { transform:translate3d(22px,12px,0) scale(.99) !important; }
+  .mobile-motion-stagger > * {
+    transition-delay:var(--mobile-stagger-delay,0ms) !important;
+  }
+  .project-interactive,.timeline-card,.award-item,.volunteer-card,.category-tile,.media-card,.skill-panel {
+    transition:transform .42s cubic-bezier(.2,.75,.25,1),border-color .35s,box-shadow .35s !important;
+  }
+  .project-interactive:active,.timeline-card:active,.award-item:active,.volunteer-card:active,.category-tile:active,.media-card:active {
+    transform:scale(.985) !important;
+  }
+}
+@media (max-width:760px) and (pointer:coarse) and (prefers-reduced-motion:reduce),
+       (pointer:coarse) and (max-height:560px) and (prefers-reduced-motion:reduce) {
+  .reveal:not(.visible),.reveal.visible {
+    opacity:1 !important; transform:none !important; filter:none !important; transition:none !important;
+  }
+}
+</style>
+<script id="mobile-scroll-motion-runtime">
+(() => {
+  const mobileTouch = window.matchMedia('(max-width:760px) and (pointer:coarse), (pointer:coarse) and (max-height:560px)');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (!mobileTouch.matches || reduceMotion.matches) return;
+  const targets = [...document.querySelectorAll('.reveal')];
+  if (!targets.length) return;
+  targets.forEach((el, i) => {
+    if (i % 3 === 1) el.classList.add('mobile-reveal-from-left');
+    else if (i % 3 === 2) el.classList.add('mobile-reveal-from-right');
+  });
+  const staggerGroups = document.querySelectorAll(
+    '.about-grid,.skills-grid,.edu-grid,.exp-grid,.honors-container,.award-list,.project-showcase,' +
+    '.gallery,.video-category-grid,.visual-category-grid,.volunteer-grid,.contact-links'
+  );
+  staggerGroups.forEach(group => {
+    group.classList.add('mobile-motion-stagger');
+    [...group.children].forEach((child, i) => {
+      child.style.setProperty('--mobile-stagger-delay', `${Math.min(i,5)*65}ms`);
+      if (!child.classList.contains('reveal')) child.classList.add('reveal');
+    });
+  });
+  if (!('IntersectionObserver' in window)) {
+    targets.forEach(el => el.classList.add('visible'));
+    staggerGroups.forEach(group => [...group.children].forEach(el => el.classList.add('visible')));
+    return;
+  }
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('visible');
+      observer.unobserve(entry.target);
+    });
+  }, {root:null,rootMargin:'0px 0px -8% 0px',threshold:0.08});
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+})();
+</script>
 
 </body></html>
