@@ -2697,137 +2697,187 @@ function renderAwards() {
 }
 
 function findLanguageViewportAnchor() {
-  // When the Leicester photo project is on screen, anchor the exact text/image
-  // block being viewed, rather than the much larger Photography section.
-  const cityAnchorSelector = [
+  // Keep the item nearest the reading line fixed. Prefer a real card/text block
+  // over a whole section, whose top can be far outside the visible screen.
+  const preferredSelector = [
     '.city-dissolves-copy > .city-dissolves-eyebrow',
     '.city-dissolves-copy > h3',
     '.city-dissolves-copy > p',
-    '.city-dissolves-cover-wrap'
+    '.city-dissolves-cover-wrap',
+    '.timeline-card', '.course-item', '.course-group', '.about-card',
+    '.skill-panel', '.project-interactive', '.award-item', '#awardList', '.volunteer-card',
+    '.category-tile', '.video-project-card', '.design-project-card',
+    '.media-card', '.night-photo', '.school-photo', '.night-series',
+    '.contact-link', '.contact-panel', '.section-head'
   ].join(',');
-  const selector = [
-    cityAnchorSelector, '#cityDissolvesFeature', 'section[id]', '.section-head',
-    '.course-group', '.timeline-card', '.about-card', '.skill-panel',
-    '.project-interactive', '.video-project-card', '.media-card',
-    '.volunteer-card', '.contact-panel', '.glass'
-  ].join(',');
-  const targetY = Math.min(Math.max(120, window.innerHeight * 0.28), window.innerHeight - 1);
-  const xs = [window.innerWidth * 0.5, window.innerWidth * 0.35, window.innerWidth * 0.65, 24, window.innerWidth - 24];
+  const targetY = Math.min(Math.max(140, window.innerHeight * 0.32), window.innerHeight - 40);
+  const xs = [window.innerWidth * 0.5, window.innerWidth * 0.38,
+    window.innerWidth * 0.62, 24, window.innerWidth - 24];
 
   for (const x of xs) {
     for (const hit of document.elementsFromPoint(x, targetY)) {
-      if (hit.closest('nav, .modal.open, [aria-modal="true"]')) continue;
+      if (!hit || hit.closest('nav, .modal.open, [aria-modal="true"]')) continue;
       const cityFeature = hit.closest('#cityDissolvesFeature');
       if (cityFeature) {
-        const cityBlocks = [...cityFeature.querySelectorAll(cityAnchorSelector)].map(el => {
-          const rect = el.getBoundingClientRect();
-          return {el, top: rect.top, bottom: rect.bottom};
-        }).filter(item => item.bottom > 0 && item.top < window.innerHeight);
-        const isCityText = item => item.el.matches('.city-dissolves-copy > .city-dissolves-eyebrow, .city-dissolves-copy > h3, .city-dissolves-copy > p');
-        // Prefer the text being read when the photograph and copy occupy the
-        // same vertical band on desktop. On mobile, this also keeps the next
-        // paragraph fixed when the reading line sits in the small title/copy gap.
-        const underReadingText = cityBlocks.find(item => isCityText(item) && item.top <= targetY && item.bottom >= targetY);
-        if (underReadingText) return underReadingText.el;
-        const nearbyText = cityBlocks
-          .filter(item => isCityText(item) && item.top >= targetY && item.top - targetY <= 56)
-          .sort((a, b) => a.top - b.top);
-        if (nearbyText.length) return nearbyText[0].el;
-        const underCover = cityBlocks.find(item => item.el.matches('.city-dissolves-cover-wrap') && item.top <= targetY && item.bottom >= targetY);
-        if (underCover) return underCover.el;
-        cityBlocks.sort((a, b) => Math.abs(a.top - targetY) - Math.abs(b.top - targetY));
-        return cityBlocks[0]?.el || cityFeature;
+        const cityTextSelector = [
+          '.city-dissolves-copy > .city-dissolves-eyebrow',
+          '.city-dissolves-copy > h3', '.city-dissolves-copy > p'
+        ].join(',');
+        const cityItems = [...cityFeature.querySelectorAll(cityTextSelector + ', .city-dissolves-cover-wrap')]
+          .map(el => ({el, rect:el.getBoundingClientRect()}))
+          .filter(item => item.rect.bottom > 0 && item.rect.top < window.innerHeight);
+        const underLine = cityItems.find(item => item.rect.top <= targetY && item.rect.bottom >= targetY);
+        if (underLine) return underLine.el;
+        cityItems.sort((a,b) => {
+          const da = Math.min(Math.abs(a.rect.top-targetY), Math.abs(a.rect.bottom-targetY));
+          const db = Math.min(Math.abs(b.rect.top-targetY), Math.abs(b.rect.bottom-targetY));
+          return da-db;
+        });
+        if (cityItems[0]) return cityItems[0].el;
+        return cityFeature;
       }
-      const candidate = hit.closest(selector);
+      let candidate = hit.closest(preferredSelector);
       if (!candidate || !candidate.isConnected) continue;
+      // award cards are recreated inside applyLanguage(); anchor their stable list instead.
+      if (candidate.matches('.award-item')) {
+        const stableAwardList = candidate.closest('#awardList');
+        if (stableAwardList) candidate = stableAwardList;
+      }
+      const rect = candidate.getBoundingClientRect();
       const style = getComputedStyle(candidate);
       if (style.position === 'fixed' || style.position === 'sticky') continue;
+      if (rect.bottom <= 0 || rect.top >= window.innerHeight) continue;
+      // Avoid anchoring to a huge parent section when a smaller item is nearby.
+      if (candidate.matches('section[id]') && rect.height > window.innerHeight * 1.25) continue;
       return candidate;
     }
   }
 
-  const visible = [...document.querySelectorAll(selector)].filter(el => {
+  const visible = [...document.querySelectorAll(preferredSelector)].filter(el => {
     const rect = el.getBoundingClientRect();
     const style = getComputedStyle(el);
     return rect.bottom > 0 && rect.top < window.innerHeight &&
       style.position !== 'fixed' && style.position !== 'sticky';
   });
-  visible.sort((a, b) =>
-    Math.abs(a.getBoundingClientRect().top - targetY) -
-    Math.abs(b.getBoundingClientRect().top - targetY)
-  );
-  return visible[0] || document.querySelector('main') || document.body;
-}
-
-// A language change reflows translated copy. Preserve the reading position with
-// one short correction after layout, never with a long-running scroll loop.
-let languageSwitchFrame = 0;
-let languageSwitchRevision = 0;
-let languageSwitchUserInput = 0;
-
-function cancelPendingLanguageCorrection() {
-  languageSwitchUserInput += 1;
-  if (languageSwitchFrame) cancelAnimationFrame(languageSwitchFrame);
-  languageSwitchFrame = 0;
-}
-
-// If the visitor takes control of scrolling, the pending correction must stop.
-// pointerdown also allows a rapid second click on the language button to win.
-['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(type => {
-  window.addEventListener(type, cancelPendingLanguageCorrection, {
-    capture: true,
-    passive: type !== 'keydown'
+  visible.sort((a,b) => {
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const gap = rect => rect.top > targetY ? rect.top-targetY : rect.bottom < targetY ? targetY-rect.bottom : 0;
+    const score = rect => gap(rect) + Math.min(rect.height, window.innerHeight*1.5)*0.018;
+    return score(ra)-score(rb);
   });
-});
+  const fallback = visible[0];
+  if (fallback?.matches('.award-item')) return fallback.closest('#awardList') || fallback;
+  return fallback || document.querySelector('main') || document.body;
+}
 
+// Apply the language change and restore the same on-screen reading anchor in
+// the same event. A single synchronous correction avoids delayed scroll races
+// with touch input, repeated toggles, and browser-native scroll anchoring.
 function switchLanguageWithoutViewportJump() {
-  const anchor = findLanguageViewportAnchor();
-  const anchorTop = anchor?.getBoundingClientRect().top ?? null;
   const scrollRoot = document.scrollingElement || document.documentElement;
-  const maxScrollBefore = Math.max(0, scrollRoot.scrollHeight - document.documentElement.clientHeight);
-  const distanceFromBottom = Math.max(0, maxScrollBefore - scrollRoot.scrollTop);
-  const preserveBottomEdge = distanceFromBottom <= 48;
+  const html = document.documentElement;
+  const body = document.body;
+  const nextLanguage = language === 'zh' ? 'en' : 'zh';
+  let anchor = findLanguageViewportAnchor();
 
-  // A newer toggle supersedes an older one; it is never blocked by a lockout.
-  const revision = ++languageSwitchRevision;
-  const userInputAtSwitch = languageSwitchUserInput;
-  if (languageSwitchFrame) cancelAnimationFrame(languageSwitchFrame);
-  languageSwitchFrame = 0;
+  // A short-film card in the currently active language is hidden by the
+  // language change. Anchor to the corresponding card in the target language
+  // when it is present in the same grid, rather than to a node that disappears.
+  const languageVariant = anchor?.closest('.shortfilm-project-card[data-lang]');
+  if (languageVariant && languageVariant.dataset.lang !== nextLanguage) {
+    const grid = languageVariant.closest('#videoGrid');
+    const targetCards = grid ? [...grid.querySelectorAll('.shortfilm-project-card[data-lang]')]
+      .filter(card => card.dataset.lang === nextLanguage && !card.hidden) : [];
+    const targetY = Math.min(Math.max(140, window.innerHeight * 0.32), window.innerHeight - 40);
+    targetCards.sort((a,b) => Math.abs(a.getBoundingClientRect().top-targetY) - Math.abs(b.getBoundingClientRect().top-targetY));
+    anchor = targetCards[0] || grid || languageVariant.parentElement || anchor;
+  }
 
-  applyLanguage(language === 'zh' ? 'en' : 'zh');
+  const anchorTopBefore = anchor?.getBoundingClientRect().top ?? null;
+  const scrollBefore = scrollRoot.scrollTop || window.scrollY || 0;
+  const maxBefore = Math.max(0, scrollRoot.scrollHeight - html.clientHeight);
+  const distanceFromBottom = Math.max(0, maxBefore - scrollBefore);
+  const preserveBottomEdge = distanceFromBottom <= 36;
 
-  languageSwitchFrame = requestAnimationFrame(() => {
-    languageSwitchFrame = 0;
-    if (revision !== languageSwitchRevision || userInputAtSwitch !== languageSwitchUserInput) return;
+  const oldHtmlAnchor = html.style.getPropertyValue('overflow-anchor');
+  const oldHtmlAnchorPriority = html.style.getPropertyPriority('overflow-anchor');
+  const oldBodyAnchor = body.style.getPropertyValue('overflow-anchor');
+  const oldBodyAnchorPriority = body.style.getPropertyPriority('overflow-anchor');
+  const oldScrollBehavior = html.style.getPropertyValue('scroll-behavior');
+  const oldScrollBehaviorPriority = html.style.getPropertyPriority('scroll-behavior');
+  const stabilizedRevealNodes = [];
 
-    // At the page end, keeping the bottom edge fixed is more stable than anchoring
-    // to a section header far above the visible content.
-    let targetScrollTop;
-    if (preserveBottomEdge) {
-      const maxScroll = Math.max(0, scrollRoot.scrollHeight - document.documentElement.clientHeight);
-      targetScrollTop = maxScroll - distanceFromBottom;
-    } else {
-      if (!anchor?.isConnected || anchorTop === null) return;
-      const delta = anchor.getBoundingClientRect().top - anchorTop;
-      // Most browsers already preserve the reading position through native scroll
-      // anchoring. Correct only a meaningful remainder, once, after the reflow.
-      if (Math.abs(delta) < 0.75) return;
-      targetScrollTop = scrollRoot.scrollTop + delta;
+  try {
+    // Disable both native anchoring and smooth scrolling for this synchronous
+    // language-layout transaction. There is deliberately no delayed scroll loop.
+    html.style.setProperty('overflow-anchor', 'none', 'important');
+    body.style.setProperty('overflow-anchor', 'none', 'important');
+    html.style.setProperty('scroll-behavior', 'auto', 'important');
+
+    // Reveal/slide transitions can still be moving after a visitor scrolls to
+    // a section. If one is on the reading anchor's ancestor path, settle it
+    // before comparing positions so animation movement is not mistaken for
+    // translated-layout movement.
+    if (anchor) {
+      for (let node = anchor; node && node !== body; node = node.parentElement) {
+        const isReveal = node.classList.contains('reveal');
+        const isPortfolioReveal = node.classList.contains('portfolio-scroll-reveal');
+        if (!isReveal && !isPortfolioReveal) continue;
+        const properties = {};
+        for (const property of ['transition','animation','transform','opacity','filter']) {
+          properties[property] = {
+            value:node.style.getPropertyValue(property),
+            priority:node.style.getPropertyPriority(property)
+          };
+        }
+        stabilizedRevealNodes.push({node,properties});
+        node.style.setProperty('transition', 'none', 'important');
+        node.style.setProperty('animation', 'none', 'important');
+        node.style.setProperty('transform', 'none', 'important');
+        node.style.setProperty('opacity', '1', 'important');
+        node.style.setProperty('filter', 'none', 'important');
+        if (isReveal) node.classList.add('visible');
+        if (isPortfolioReveal) node.classList.add('is-in-view');
+      }
+      // Commit the final reveal state before measuring the translated layout.
+      void html.offsetHeight;
     }
 
-    const root = document.documentElement;
-    const previousBehavior = root.style.getPropertyValue('scroll-behavior');
-    const previousPriority = root.style.getPropertyPriority('scroll-behavior');
-    root.style.setProperty('scroll-behavior', 'auto', 'important');
+    applyLanguage(nextLanguage);
 
-    const maxScroll = Math.max(0, scrollRoot.scrollHeight - root.clientHeight);
-    scrollRoot.scrollTop = Math.min(maxScroll, Math.max(0, targetScrollTop));
+    // Force the translated layout to be calculated before measuring the anchor.
+    void html.offsetHeight;
+    const anchorTopAfter = anchor?.isConnected ? anchor.getBoundingClientRect().top : null;
+    let targetScroll = scrollBefore;
+    // Preserve the reading anchor first, including at the very bottom of the
+    // document. Bottom-distance preservation is only a fallback when no stable
+    // on-screen anchor survived the translation.
+    if (anchorTopBefore !== null && anchorTopAfter !== null) {
+      targetScroll = scrollBefore + (anchorTopAfter - anchorTopBefore);
+    } else if (preserveBottomEdge) {
+      const maxAfter = Math.max(0, scrollRoot.scrollHeight - html.clientHeight);
+      targetScroll = maxAfter - distanceFromBottom;
+    }
 
-    if (previousBehavior) root.style.setProperty('scroll-behavior', previousBehavior, previousPriority);
-    else root.style.removeProperty('scroll-behavior');
-  });
+    const maxAfter = Math.max(0, scrollRoot.scrollHeight - html.clientHeight);
+    scrollRoot.scrollTop = Math.max(0, Math.min(maxAfter, targetScroll));
+  } finally {
+    // Restore every inline declaration exactly as it was, while the added
+    // reveal-state classes keep the selected content in its completed state.
+    for (const {node,properties} of stabilizedRevealNodes) {
+      for (const [property,original] of Object.entries(properties)) {
+        if (original.value) node.style.setProperty(property, original.value, original.priority);
+        else node.style.removeProperty(property);
+      }
+    }
+    if (oldHtmlAnchor) html.style.setProperty('overflow-anchor', oldHtmlAnchor, oldHtmlAnchorPriority);
+    else html.style.removeProperty('overflow-anchor');
+    if (oldBodyAnchor) body.style.setProperty('overflow-anchor', oldBodyAnchor, oldBodyAnchorPriority);
+    else body.style.removeProperty('overflow-anchor');
+    if (oldScrollBehavior) html.style.setProperty('scroll-behavior', oldScrollBehavior, oldScrollBehaviorPriority);
+    else html.style.removeProperty('scroll-behavior');
+  }
 }
-
 $('#lang').addEventListener('click', switchLanguageWithoutViewportJump);
 $('#menu').addEventListener('click', () => $('#navlinks').classList.toggle('open'));
 $$('.navlinks a').forEach(a => a.addEventListener('click', event => {
@@ -7591,4 +7641,275 @@ html.portfolio-motion-ready .portfolio-scroll-reveal.is-in-view {
   }
 }
 </style>
+
+
+<style id="mobile-interaction-performance-v18">
+/* Mobile scroll performance: avoid full-page blur/slide animations and the
+   permanent compositor layers that made long touch scrolls stutter. */
+@media (max-width:760px) and (pointer:coarse), (pointer:coarse) and (max-height:560px) {
+  .reveal, .reveal:not(.visible), .reveal.visible,
+  html.portfolio-motion-ready .portfolio-scroll-reveal,
+  html.portfolio-motion-ready .portfolio-scroll-reveal.is-in-view {
+    opacity:1 !important;
+    visibility:visible !important;
+    transform:none !important;
+    filter:none !important;
+    -webkit-filter:none !important;
+    transition:none !important;
+    transition-delay:0ms !important;
+    animation:none !important;
+    will-change:auto !important;
+  }
+  .mobile-motion-stagger > * {
+    transition-delay:0ms !important;
+  }
+  /* Override the higher-specificity legacy left/right reveal offsets as well. */
+  html.portfolio-motion-ready .reveal,
+  html.portfolio-motion-ready .reveal:not(.visible),
+  html.portfolio-motion-ready .reveal.visible,
+  html.portfolio-motion-ready .reveal.mobile-reveal-from-left:not(.visible),
+  html.portfolio-motion-ready .reveal.mobile-reveal-from-right:not(.visible) {
+    opacity:1 !important;
+    visibility:visible !important;
+    transform:none !important;
+    filter:none !important;
+    transition:none !important;
+    will-change:auto !important;
+  }
+
+  /* Every framed item gets a clear, short press response on touch screens. */
+  .is-mobile-pressed {
+    transform:scale(.986) !important;
+    border-color:rgba(218,190,143,.58) !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08),
+               0 8px 24px rgba(0,0,0,.25) !important;
+    transition:transform .12s ease-out, border-color .12s ease-out,
+               box-shadow .12s ease-out !important;
+  }
+  html body .reveal.is-mobile-pressed,
+  html body .portfolio-scroll-reveal.is-mobile-pressed {
+    transform:scale(.986) !important;
+    opacity:1 !important;
+    filter:none !important;
+    transition:transform .12s ease-out, border-color .12s ease-out,
+               box-shadow .12s ease-out !important;
+  }
+
+  /* Web & Code only: mirror the School Website video card on mobile —
+     Titanic cover on the left, all project copy on the right. */
+  #videoGrid:not(.overview) > .titanic-featured-project.video-project-card[data-type="web"] {
+    display:grid !important;
+    grid-template-columns:minmax(0,42%) minmax(0,58%) !important;
+    grid-template-rows:minmax(0,1fr) !important;
+    align-items:stretch !important;
+    gap:0 !important;
+    width:100% !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    padding:10px !important;
+    box-sizing:border-box !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project > .titanic-featured-image {
+    grid-column:1 !important;
+    grid-row:1 !important;
+    align-self:stretch !important;
+    width:100% !important;
+    height:100% !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    max-height:none !important;
+    margin:0 !important;
+    aspect-ratio:auto !important;
+    overflow:hidden !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project > .titanic-featured-image img {
+    display:block !important;
+    width:100% !important;
+    height:100% !important;
+    min-height:100% !important;
+    object-fit:cover !important;
+    object-position:center !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project > .titanic-featured-copy {
+    grid-column:2 !important;
+    grid-row:1 !important;
+    align-self:stretch !important;
+    justify-content:center !important;
+    min-width:0 !important;
+    margin:0 !important;
+    padding:8px 8px 8px 11px !important;
+    gap:0 !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project .titanic-featured-copy h3 {
+    margin:0 0 7px !important;
+    font-size:clamp(13px,3.7vw,16px) !important;
+    line-height:1.2 !important;
+    letter-spacing:-.025em !important;
+    overflow-wrap:anywhere !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project .titanic-featured-copy p {
+    margin:0 0 8px !important;
+    font-size:clamp(9px,2.8vw,10.5px) !important;
+    line-height:1.52 !important;
+    overflow-wrap:anywhere !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project .titanic-featured-meta {
+    display:flex !important;
+    flex-wrap:wrap !important;
+    gap:5px !important;
+    margin:0 0 8px !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project .titanic-featured-meta span {
+    font-size:8px !important;
+    line-height:1.35 !important;
+    padding:3px 6px !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project .titanic-featured-link {
+    align-self:flex-start !important;
+    font-size:9px !important;
+    line-height:1.35 !important;
+    gap:5px !important;
+    margin-top:0 !important;
+  }
+
+  /* Contact actions: four equal touch targets in a tidy 2 × 2 grid. */
+  .contact-links {
+    display:grid !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    grid-template-rows:repeat(2,68px) !important;
+    grid-auto-flow:row !important;
+    align-items:stretch !important;
+    justify-content:stretch !important;
+    gap:9px !important;
+    width:100% !important;
+    max-width:520px !important;
+    margin:24px auto 0 !important;
+  }
+  .contact-link {
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    width:100% !important;
+    max-width:none !important;
+    min-width:0 !important;
+    min-height:68px !important;
+    height:68px !important;
+    margin:0 !important;
+    padding:7px 8px !important;
+    box-sizing:border-box !important;
+    font-size:10px !important;
+    text-align:center !important;
+    white-space:normal !important;
+    overflow-wrap:anywhere !important;
+    line-height:1.4 !important;
+  }
+  .contact-links a[href*="linkedin.com"] {
+    order:initial !important;
+    margin:0 !important;
+    grid-column:auto !important;
+  }
+}
+
+@media (max-width:360px) and (pointer:coarse) {
+  #videoGrid:not(.overview) > .titanic-featured-project.video-project-card[data-type="web"] {
+    grid-template-columns:minmax(0,40%) minmax(0,60%) !important;
+    padding:8px !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project > .titanic-featured-copy {
+    padding:7px 6px 7px 8px !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project .titanic-featured-copy p {
+    font-size:9px !important;
+    line-height:1.45 !important;
+  }
+}
+</style>
+
+<script id="mobile-tap-feedback-runtime-v18">
+(() => {
+  const mobileTouch = window.matchMedia('(max-width:760px) and (pointer:coarse), (pointer:coarse) and (max-height:560px)');
+  if (!mobileTouch.matches || !('PointerEvent' in window)) return;
+  const cardSelector = [
+    '.glass', 'article', '[class*="card"]', '[class*="panel"]',
+    '[class*="tile"]', '[class*="item"]', '[class*="group"]',
+    'button', '[role="button"]', '.filter',
+    '.about-card', '.stat-card', '.cap-item', '.timeline-card',
+    '.course-group', '.course-item', '.course-results', '.course-other',
+    '.skill-panel', '.award-item', '.volunteer-card', '.category-tile',
+    '.project-interactive', '.video-project-card', '.media-card',
+    '.design-project-card', '.city-dissolves-feature', '#cityDissolvesFeature',
+    '.night-series', '.night-photo', '.school-photo', '.contact-panel', '.contact-link'
+  ].join(',');
+  let pressed = null;
+  let startX = 0;
+  let startY = 0;
+  let releaseTimer = 0;
+  const clearPressed = () => {
+    if (releaseTimer) window.clearTimeout(releaseTimer);
+    releaseTimer = 0;
+    if (pressed) pressed.classList.remove('is-mobile-pressed');
+    pressed = null;
+  };
+  document.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+    const card = event.target.closest(cardSelector);
+    if (!card || card.closest('.modal,.photobook-modal,.night-lightbox,[aria-modal="true"]')) return;
+    clearPressed();
+    pressed = card;
+    startX = event.clientX;
+    startY = event.clientY;
+    card.classList.add('is-mobile-pressed');
+  }, {passive:true});
+  document.addEventListener('pointermove', event => {
+    if (!pressed) return;
+    if (Math.abs(event.clientX-startX) > 12 || Math.abs(event.clientY-startY) > 12) clearPressed();
+  }, {passive:true});
+  document.addEventListener('pointerup', () => {
+    if (!pressed) return;
+    releaseTimer = window.setTimeout(clearPressed, 100);
+  }, {passive:true});
+  document.addEventListener('pointercancel', clearPressed, {passive:true});
+  document.addEventListener('scroll', clearPressed, {capture:true,passive:true});
+})();
+</script>
+
+
+<style id="mobile-press-feedback-specificity-v19">
+@media (max-width:760px) and (pointer:coarse), (pointer:coarse) and (max-height:560px) {
+  html.portfolio-motion-ready body .reveal.is-mobile-pressed,
+  html.portfolio-motion-ready body .reveal.mobile-reveal-from-left.is-mobile-pressed,
+  html.portfolio-motion-ready body .reveal.mobile-reveal-from-right.is-mobile-pressed,
+  html.portfolio-motion-ready body .portfolio-scroll-reveal.is-mobile-pressed,
+  html.portfolio-motion-ready body article.is-mobile-pressed,
+  html.portfolio-motion-ready body [class*="card"].is-mobile-pressed,
+  html.portfolio-motion-ready body [class*="panel"].is-mobile-pressed,
+  html.portfolio-motion-ready body [class*="tile"].is-mobile-pressed,
+  html.portfolio-motion-ready body [class*="item"].is-mobile-pressed,
+  html.portfolio-motion-ready body [class*="group"].is-mobile-pressed,
+  html.portfolio-motion-ready body #cityDissolvesFeature.is-mobile-pressed,
+  html.portfolio-motion-ready body button.is-mobile-pressed,
+  html.portfolio-motion-ready body [role="button"].is-mobile-pressed,
+  html.portfolio-motion-ready body .filter.is-mobile-pressed {
+    transform:scale(.986)!important;
+    -webkit-transform:scale(.986)!important;
+    opacity:1!important;
+    filter:none!important;
+    -webkit-filter:none!important;
+    border-color:rgba(218,190,143,.72)!important;
+    box-shadow:0 8px 24px rgba(0,0,0,.28),
+               0 0 0 1px rgba(218,190,143,.12)!important;
+    transition:transform .12s ease-out, -webkit-transform .12s ease-out,
+               border-color .12s ease-out, box-shadow .12s ease-out!important;
+  }
+  /* The Leicester feature kept a dedicated fade transition; remove that
+     remaining mobile animation so it cannot interrupt touch scrolling. */
+  #cityDissolvesFeature.reveal:not(.is-mobile-pressed) {
+    transition:none!important;
+    transform:none!important;
+    filter:none!important;
+    will-change:auto!important;
+  }
+}
+</style>
+
 </body></html>
