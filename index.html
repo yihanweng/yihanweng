@@ -8443,4 +8443,122 @@ html.portfolio-motion-ready .portfolio-scroll-reveal.is-in-view {
 
 
 
-</body></html>
+<style id="school-website-mobile-horizontal-card-only">
+/* Mobile Web & Code category: change ONLY the School Website showcase card.
+   Keep its existing poster, copy, link, and all desktop/other project layouts. */
+@media (max-width:760px) {
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] {
+    display:grid !important;
+    grid-template-columns:minmax(0,40%) minmax(0,1fr) !important;
+    grid-template-rows:minmax(0,1fr) !important;
+    align-items:stretch !important;
+    gap:0 !important;
+    width:100% !important;
+    min-width:0 !important;
+    min-height:210px !important;
+    height:auto !important;
+    padding:0 !important;
+    box-sizing:border-box !important;
+  }
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-media {
+    grid-column:1 !important;
+    grid-row:1 !important;
+    position:relative !important;
+    display:block !important;
+    align-self:stretch !important;
+    width:100% !important;
+    height:100% !important;
+    min-width:0 !important;
+    min-height:210px !important;
+    max-height:none !important;
+    aspect-ratio:auto !important;
+    margin:0 !important;
+    padding:0 !important;
+    border-radius:0 !important;
+    overflow:hidden !important;
+  }
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-media > video {
+    position:absolute !important;
+    inset:0 !important;
+    display:block !important;
+    width:100% !important;
+    height:100% !important;
+    min-height:0 !important;
+    max-height:none !important;
+    aspect-ratio:auto !important;
+    object-fit:cover !important;
+    object-position:center !important;
+  }
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy {
+    grid-column:2 !important;
+    grid-row:1 !important;
+    display:flex !important;
+    flex-direction:column !important;
+    justify-content:center !important;
+    align-self:stretch !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    width:auto !important;
+    height:auto !important;
+    margin:0 !important;
+    padding:12px 11px !important;
+    box-sizing:border-box !important;
+    overflow:visible !important;
+  }
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy > .video-project-meta {
+    display:block !important;
+    margin:0 0 7px !important;
+    font-size:9px !important;
+    line-height:1.45 !important;
+    letter-spacing:.035em !important;
+    white-space:normal !important;
+  }
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy > h3 {
+    display:block !important;
+    min-height:0 !important;
+    max-height:none !important;
+    margin:0 0 8px !important;
+    font-size:clamp(13px,3.5vw,15px) !important;
+    line-height:1.35 !important;
+    overflow:visible !important;
+    overflow-wrap:anywhere !important;
+  }
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy > p {
+    display:block !important;
+    margin:0 !important;
+    max-height:none !important;
+    font-size:10px !important;
+    line-height:1.62 !important;
+    overflow:visible !important;
+    overflow-wrap:anywhere !important;
+  }
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy > .web-project-site-link {
+    flex:0 0 auto !important;
+    width:124px !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    margin:10px 0 0 !important;
+    font-size:10px !important;
+    line-height:1.4 !important;
+  }
+}
+@media (max-width:380px) {
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] {
+    grid-template-columns:minmax(0,38%) minmax(0,1fr) !important;
+    min-height:200px !important;
+  }
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-media {
+    min-height:200px !important;
+  }
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy {
+    padding:10px 9px !important;
+  }
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy > h3 {
+    font-size:12px !important;
+  }
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy > p {
+    font-size:9px !important;
+    line-height:1.55 !important;
+  }
+}
+</style></body></html>
