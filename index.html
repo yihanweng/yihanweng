@@ -2677,7 +2677,6 @@ body.photobook-immersive { overflow:hidden!important; }
       <button class="photobook-close" id="photobookClose" type="button" aria-label="Close photobook" title="Close">×</button>
     </div>
     <div class="photobook-stage" id="photobookStage">
-      <div class="photobook-rotate-hint" id="photobookRotateHint" aria-live="polite">横屏可使用更大的双页阅读模式。</div>
       <div class="book-spread" id="bookSpread" aria-label="Open book spread">
         <div class="book-page left" id="spreadLeft"><img id="spreadLeftImage" alt="Left page"></div>
         <div class="book-page right" id="spreadRight"><img id="spreadRightImage" alt="Right page"></div>
@@ -4421,8 +4420,15 @@ if (languageButton) languageButton.addEventListener('click', () => {
   function setImage(element, index) {
     if (!element) return;
     const src = (index >= 0 && index < CITY_DISSOLVES_PAGES.length) ? CITY_DISSOLVES_PAGES[index] : '';
-    if (src) element.src = src;
-    else element.removeAttribute('src');
+    if (src) {
+      element.src = src;
+      element.style.removeProperty('visibility');
+    } else {
+      // A blank leaf must not show the browser's broken-image icon or alt text
+      // while the front cover is turning open on a phone.
+      element.removeAttribute('src');
+      element.style.setProperty('visibility', 'hidden', 'important');
+    }
   }
   function clearSheet(sheet) {
     if (!sheet) return;
@@ -4476,7 +4482,10 @@ if (languageButton) languageButton.addEventListener('click', () => {
   const pageTurnAudio = new Audio(PAGE_TURN_AUDIO);
   pageTurnAudio.preload = 'auto';
   pageTurnAudio.volume = 0.9;
+  pageTurnAudio.defaultPlaybackRate = 1.0;
   pageTurnAudio.playbackRate = 1.0;
+  pageTurnAudio.preservesPitch = true;
+  pageTurnAudio.webkitPreservesPitch = true;
   pageTurnAudio.loop = false;
   pageTurnAudio.load();
   function playPageSound() {
@@ -4485,7 +4494,10 @@ if (languageButton) languageButton.addEventListener('click', () => {
       pageTurnAudio.pause();
       pageTurnAudio.currentTime = 0;
       pageTurnAudio.volume = 0.9;
+      pageTurnAudio.defaultPlaybackRate = 1.0;
       pageTurnAudio.playbackRate = 1.0;
+      pageTurnAudio.preservesPitch = true;
+      pageTurnAudio.webkitPreservesPitch = true;
       const result = pageTurnAudio.play();
       if (result && typeof result.catch === 'function') result.catch(() => {});
     } catch (_) { /* The book still turns if audio is unavailable. */ }
@@ -4497,10 +4509,6 @@ if (languageButton) languageButton.addEventListener('click', () => {
     if (pageIndex === 0) status.textContent = label('photobookCoverStatus', 'FRONT COVER');
     else if (pageIndex === 35) status.textContent = label('photobookBackStatus', 'BACK COVER');
     else status.textContent = `${String(pageIndex).padStart(2, '0')}–${String(pageIndex + 1).padStart(2, '0')} / 34`;
-    const rotateHint = document.getElementById('photobookRotateHint');
-    if (rotateHint) rotateHint.textContent = language === 'zh'
-      ? '横屏阅读体验更佳，建议横屏查看。'
-      : 'Landscape viewing offers a more comfortable two-page reading experience.';
     previous.setAttribute('aria-label', label('photobookPrevious', 'Previous page'));
     next.setAttribute('aria-label', label('photobookNext', 'Next page'));
     updateSoundButton();
@@ -4733,15 +4741,9 @@ if (languageButton) languageButton.addEventListener('click', () => {
   }
   function requestPhoneLandscapeFullscreen() {
     if (!isPhoneLandscape()) return;
+    // Keep the landscape layout CSS-only. Avoid native fullscreen so iOS does not
+    // switch audio sessions between portrait and landscape page turns.
     modal.classList.add('is-phone-landscape');
-    // Native fullscreen is used where supported; fixed 100dvh CSS remains the fallback
-    // for iPhone Safari versions that do not allow fullscreen on arbitrary elements.
-    if (typeof modal.requestFullscreen === 'function' && !document.fullscreenElement) {
-      try {
-        const result = modal.requestFullscreen({navigationUI: 'hide'});
-        if (result && typeof result.catch === 'function') result.catch(() => {});
-      } catch (_) { /* CSS fullscreen viewport remains active. */ }
-    }
   }
   async function openBook() {
     const sequence = ++bookOpenSequence;
@@ -4810,7 +4812,7 @@ if (languageButton) languageButton.addEventListener('click', () => {
     else if (event.key === 'ArrowRight') { event.preventDefault(); turn('next'); }
   });
   function syncBookOrientation() {
-    if (!modal.classList.contains('open')) return;
+    if (!modal.classList.contains('open') || modal.classList.contains('is-opening')) return;
     const landscapePhone = isPhoneLandscape();
     modal.classList.toggle('is-phone-landscape', landscapePhone);
     resetBookZoom();
@@ -8942,4 +8944,270 @@ html.portfolio-motion-ready .portfolio-scroll-reveal.is-in-view {
   }
 }
 </style>
+
+<style id="desktop-webcode-cover-alignment-and-about-stats-hover-v2">
+/* DESKTOP ONLY — Web & Code: identical cover geometry and copy alignment.
+   Both featured cards share the same grid, padding, image ratio and text start.
+   Mobile styles and the All/overview layout are intentionally untouched. */
+@media (min-width: 761px) {
+  #videoGrid:not(.overview) > .titanic-featured-project.video-project-card[data-type="web"],
+  #videoGrid:not(.overview) > .web-project-card[data-type="web"] {
+    display: grid !important;
+    grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr) !important;
+    grid-template-rows: auto !important;
+    align-items: stretch !important;
+    column-gap: 30px !important;
+    row-gap: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 0 8px !important;
+    padding: 16px 20px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Same left column and same 16:9 frame for the Titanic image and school video. */
+  #videoGrid:not(.overview) > .titanic-featured-project > .titanic-featured-image,
+  #videoGrid:not(.overview) > .web-project-card[data-type="web"] > .video-project-media {
+    display: block !important;
+    position: relative !important;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    align-self: start !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    aspect-ratio: 16 / 9 !important;
+    border-radius: 16px !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project > .titanic-featured-image img,
+  #videoGrid:not(.overview) > .web-project-card[data-type="web"] > .video-project-media > video {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+    object-fit: cover !important;
+    object-position: center !important;
+  }
+
+  /* Both descriptions begin at exactly the same left and top alignment line. */
+  #videoGrid:not(.overview) > .titanic-featured-project > .titanic-featured-copy,
+  #videoGrid:not(.overview) > .web-project-card[data-type="web"] > .video-project-copy {
+    display: flex !important;
+    flex-direction: column !important;
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    align-self: stretch !important;
+    justify-content: flex-start !important;
+    align-items: flex-start !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    box-sizing: border-box !important;
+    text-align: left !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project > .titanic-featured-copy > *,
+  #videoGrid:not(.overview) > .web-project-card[data-type="web"] > .video-project-copy > * {
+    max-width: 100% !important;
+    text-align: left !important;
+  }
+}
+
+/* ABOUT — restore the same gentle lift used by the other desktop cards.
+   The higher-specificity selector overrides the scroll-reveal transform:none
+   applied after these stat cards enter the viewport. */
+@media (min-width: 761px) and (hover: hover) and (pointer: fine) {
+  html.portfolio-motion-ready .about-grid > .reveal > .stats-grid > .stat-card.portfolio-scroll-reveal {
+    transition: opacity .75s cubic-bezier(.2,.8,.2,1),
+                transform .34s cubic-bezier(.2,.75,.25,1),
+                box-shadow .34s ease, border-color .34s ease,
+                background .34s ease !important;
+  }
+  html.portfolio-motion-ready .about-grid > .reveal > .stats-grid > .stat-card.portfolio-scroll-reveal.is-in-view:hover,
+  .about-grid > .reveal > .stats-grid > .stat-card:hover {
+    transform: translateY(-4px) !important;
+    background: rgba(255,255,255,.06) !important;
+    border-color: rgba(218,190,143,.36) !important;
+    box-shadow: 0 18px 48px rgba(0,0,0,.28) !important;
+  }
+}
+</style>
+<style id="webcode-mobile-label-and-desktop-alignment-final-v3">
+/* FINAL TARGETED FIX — only the two cards in the Web & Code filter. */
+
+/* DESKTOP: both featured cards use one shared two-column geometry.
+   This locks the outer card width, image frame edges, and copy-column start
+   to the same grid tracks for Titanic and the School Website project. */
+@media (min-width: 761px) {
+  #videoGrid:not(.overview) > .titanic-featured-project.video-project-card[data-type="web"],
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] {
+    display: grid !important;
+    grid-column: 1 / -1 !important;
+    justify-self: stretch !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    box-sizing: border-box !important;
+    grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr) !important;
+    grid-template-rows: auto !important;
+    column-gap: 30px !important;
+    row-gap: 0 !important;
+    align-items: stretch !important;
+    margin: 0 0 8px !important;
+    padding: 16px 20px !important;
+  }
+
+  #videoGrid:not(.overview) > .titanic-featured-project.video-project-card[data-type="web"] > .titanic-featured-image,
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-media {
+    display: block !important;
+    position: relative !important;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    justify-self: stretch !important;
+    align-self: start !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    aspect-ratio: 16 / 9 !important;
+    border-radius: 16px !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  #videoGrid:not(.overview) > .titanic-featured-project.video-project-card[data-type="web"] > .titanic-featured-image img,
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-media > video {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+    object-fit: cover !important;
+    object-position: center !important;
+  }
+
+  #videoGrid:not(.overview) > .titanic-featured-project.video-project-card[data-type="web"] > .titanic-featured-copy,
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy {
+    display: flex !important;
+    flex-direction: column !important;
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    justify-self: stretch !important;
+    align-self: stretch !important;
+    justify-content: flex-start !important;
+    align-items: flex-start !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    box-sizing: border-box !important;
+    text-align: left !important;
+  }
+
+  #videoGrid:not(.overview) > .titanic-featured-project.video-project-card[data-type="web"] > .titanic-featured-copy > *,
+  #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy > * {
+    width: auto;
+    max-width: 100% !important;
+    text-align: left !important;
+  }
+  #videoGrid:not(.overview) > .titanic-featured-project.video-project-card[data-type="web"] > .titanic-featured-copy > p {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
+/* MOBILE: remove the descriptor's pill/capsule completely in BOTH languages.
+   Keep the descriptor words; remove only their surrounding decoration. */
+@media (max-width: 760px) {
+  html[lang] #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy > .video-project-meta {
+    display: block !important;
+    width: auto !important;
+    margin: 0 0 5px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #9eabba !important;
+    font-size: 8.5px !important;
+    line-height: 1.35 !important;
+    letter-spacing: .02em !important;
+  }
+  html[lang] #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy > .video-project-meta > span,
+  html[lang] #videoGrid:not(.overview) > article.web-project-card[data-type="web"] > .video-project-copy > .video-project-meta > span:last-child {
+    display: inline !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    outline: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #9eabba !important;
+    white-space: normal !important;
+    line-height: 1.35 !important;
+  }
+}
+</style>
+
+<style id="leicester-photobook-mobile-stability-fix">
+/* Never show a rotate-to-landscape prompt: portrait is a supported reading layout. */
+#photobookRotateHint,
+.photobook-rotate-hint {
+  display:none !important;
+  visibility:hidden !important;
+  opacity:0 !important;
+}
+/* The cover sheet and the spread are layers of one book, not separate grid rows.
+   This prevents the brief top/bottom double-layout flash on the first portrait turn. */
+#photobookStage .photobook-zoom-plane > #bookSpread,
+#photobookStage .photobook-zoom-plane > #bookSingle {
+  grid-area:1 / 1 !important;
+  align-self:center !important;
+  justify-self:center !important;
+  min-width:0 !important;
+}
+/* Keep the book fully hidden until its first page and dimensions are ready. */
+#photobookModal.is-opening .photobook-shell,
+#photobookModal.is-opening #photobookStage,
+#photobookModal.is-opening #photobookZoomPlane {
+  visibility:hidden !important;
+  opacity:0 !important;
+}
+</style>
+
 </body></html>
