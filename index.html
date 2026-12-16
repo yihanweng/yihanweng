@@ -4421,14 +4421,23 @@ if (languageButton) languageButton.addEventListener('click', () => {
     if (!element) return;
     const src = (index >= 0 && index < CITY_DISSOLVES_PAGES.length) ? CITY_DISSOLVES_PAGES[index] : '';
     if (src) {
-      element.src = src;
+      // Avoid reassigning an identical embedded image during render(). Re-setting
+      // src can briefly clear a decoded frame on mobile browsers.
+      if (element.getAttribute('src') !== src) element.src = src;
       element.style.removeProperty('visibility');
     } else {
-      // A blank leaf must not show the browser's broken-image icon or alt text
-      // while the front cover is turning open on a phone.
-      element.removeAttribute('src');
+      // A blank leaf must not show the browser's broken-image icon or alt text.
+      if (element.hasAttribute('src')) element.removeAttribute('src');
       element.style.setProperty('visibility', 'hidden', 'important');
     }
+  }
+  async function setImageAndDecode(element, index) {
+    setImage(element, index);
+    if (!element || index < 0 || index >= CITY_DISSOLVES_PAGES.length) return;
+    try {
+      if (typeof element.decode === 'function') await element.decode();
+      else if (!element.complete) await new Promise(resolve => { element.onload = resolve; element.onerror = resolve; });
+    } catch (_) { /* The turn remains usable if a browser rejects decode(). */ }
   }
   function clearSheet(sheet) {
     if (!sheet) return;
@@ -4536,7 +4545,15 @@ if (languageButton) languageButton.addEventListener('click', () => {
   function finishTurn(sheet, destination, token) {
     if (token !== animationToken || !modal.classList.contains('open')) return;
     const frontCoverOpening = single.dataset.coverOpening === 'true';
+    const frontCoverClosing = single.dataset.frontCoverClosing === 'true';
     const backCoverClosing = single.dataset.backCoverClosing === 'true';
+    // At the end of the first reverse turn, place the decoded static cover exactly
+    // over the turning sheet's reverse face before swapping the spread for the cover.
+    if (frontCoverClosing) {
+      single.style.setProperty('visibility', 'visible', 'important');
+      single.style.setProperty('transition', 'none', 'important');
+      single.style.setProperty('transform', 'translateX(50%)', 'important');
+    }
     // Remove the turning sheet from the paint tree BEFORE replacing the pages below it.
     // This avoids a frame where the old reverse face is visible over the new spread.
     sheet.style.setProperty('transition', 'none', 'important');
@@ -4552,6 +4569,20 @@ if (languageButton) languageButton.addEventListener('click', () => {
       single.style.setProperty('transition', 'none', 'important');
       single.style.setProperty('transform', 'none', 'important');
       delete single.dataset.coverOpening;
+    }
+    if (frontCoverClosing) {
+      // The cover reverse face now sits on the right-hand leaf. Slide it from
+      // that page position to the centred closed-book position without a jump.
+      single.style.setProperty('visibility', 'visible', 'important');
+      single.style.setProperty('transition', 'transform .34s cubic-bezier(.2,.75,.25,1)', 'important');
+      requestAnimationFrame(() => single.style.setProperty('transform', 'none', 'important'));
+      window.setTimeout(() => {
+        if (!modal.classList.contains('open') || pageIndex !== 0) return;
+        single.style.removeProperty('transition');
+        single.style.removeProperty('transform');
+        single.style.removeProperty('visibility');
+        delete single.dataset.frontCoverClosing;
+      }, 420);
     }
     if (backCoverClosing) {
       // Once the final inner page clears, bring the back cover from the right-hand
@@ -4625,15 +4656,13 @@ if (languageButton) languageButton.addEventListener('click', () => {
     const openingBackCover = direction === 'next' && destination === 35;
     const closingBackCover = direction === 'previous' && pageIndex === 35;
 
-    // On the front-cover opening, the back of the cover is page 1. The page
-    // underneath must be page 2 on desktop (or empty on a single-page mobile
-    // view), otherwise page 1 is painted twice and looks like a mirror/ghost.
-    // Closing onto either cover uses a blank reverse face; the cover itself is
-    // already the static page underneath. The back-cover reverse reveals page 34.
+    // The mobile reader also opens into a two-page spread. Keep page 2 beneath
+    // the turning cover so the right side is never a blank placeholder. Page 1
+    // remains the reverse face of the cover and is decoded before the turn starts.
     let underIndex = destination;
     let backIndex = destination;
     if (openingFrontCover) {
-      underIndex = mobile() ? -1 : 2;
+      underIndex = 2;
       backIndex = 1;
     } else if (closingToFrontCover || openingBackCover) {
       underIndex = destination;
@@ -4643,17 +4672,25 @@ if (languageButton) languageButton.addEventListener('click', () => {
       backIndex = destination + 1;
     }
 
-    await Promise.all([preload(pageIndex), preload(backIndex), preload(underIndex)]);
+    await Promise.all([preload(pageIndex), preload(backIndex), preload(underIndex), ...(openingFrontCover ? [preload(1), preload(2)] : [])]);
     if (token !== animationToken || !modal.classList.contains('open')) return;
-    spread.style.display = 'none';
-    single.style.display = 'block';
+    // Decode the actual spread elements while the book is still in its closed
+    // state. This prevents the first inside spread from appearing half-empty.
     if (openingFrontCover && mobile()) {
-      // Mobile uses the same two-page spread as desktop: the back of the cover
-      // becomes the left page (01), while page 02 is already waiting on the right.
-      spread.style.display = 'block';
+      await Promise.all([setImageAndDecode(spreadLeft, 1), setImageAndDecode(spreadRight, 2)]);
+      if (token !== animationToken || !modal.classList.contains('open')) return;
+    }
+    if (openingFrontCover && mobile()) {
+      // Page 1 is the turning cover's inside face, so keep the left underlay
+      // blank to avoid showing a duplicate portrait beneath that same leaf.
+      // Page 2 is the right under-page and remains visible during the opening.
       setImage(spreadLeft, -1);
       setImage(spreadRight, 2);
+      spread.style.display = 'block';
+    } else {
+      spread.style.display = 'none';
     }
+    single.style.display = 'block';
     if (openingFrontCover) {
       single.dataset.coverOpening = 'true';
       single.style.setProperty('transition', 'transform .88s cubic-bezier(.48,.06,.18,1)', 'important');
@@ -4661,10 +4698,47 @@ if (languageButton) languageButton.addEventListener('click', () => {
       void single.offsetWidth;
       requestAnimationFrame(() => single.style.setProperty('transform', 'translateX(50%)', 'important'));
     }
-    setImage(singleImage, underIndex);
     clearSheet(singleSheet);
     setFaces(singleFront, singleBack, pageIndex, backIndex);
+    // Decode the page underneath and the real flip faces (not only detached
+    // preloads) before the browser paints the 3D turn.
+    await Promise.all([
+      setImageAndDecode(singleImage, underIndex),
+      setImageAndDecode(singleFront, pageIndex),
+      setImageAndDecode(singleBack, backIndex)
+    ]);
+    if (token !== animationToken || !modal.classList.contains('open')) return;
     startSheet(singleSheet, direction === 'previous', token => finishTurn(singleSheet, destination, token));
+  }
+
+  async function animateCloseToFrontCover() {
+    if (busy || pageIndex !== 1) return;
+    busy = true;
+    updateControls();
+    const token = ++animationToken;
+    // The first inside leaf (page 1) turns back over page 2. Its reverse face is
+    // the actual front cover (page 0), not a blank face or a duplicated page.
+    await Promise.all([preload(0), preload(1), preload(2)]);
+    if (token !== animationToken || !modal.classList.contains('open')) return;
+    clearSheet(singleSheet);
+    clearSheet(spreadSheet);
+    await Promise.all([
+      setImageAndDecode(spreadLeft, -1),
+      setImageAndDecode(spreadRight, 2),
+      setImageAndDecode(spreadFront, 1),
+      setImageAndDecode(spreadBack, 0),
+      setImageAndDecode(singleImage, 0)
+    ]);
+    if (token !== animationToken || !modal.classList.contains('open')) return;
+    // A hidden, decoded cover is staged at the right leaf. It can replace the
+    // animated reverse face at the same coordinates when the turn completes.
+    single.style.display = 'block';
+    single.style.setProperty('visibility', 'hidden', 'important');
+    single.style.setProperty('transition', 'none', 'important');
+    single.style.setProperty('transform', 'translateX(50%)', 'important');
+    single.dataset.frontCoverClosing = 'true';
+    spread.style.display = 'block';
+    startSheet(spreadSheet, true, doneToken => finishTurn(spreadSheet, 0, doneToken));
   }
 
   async function animateSpread(destination, direction) {
@@ -4714,7 +4788,9 @@ if (languageButton) languageButton.addEventListener('click', () => {
     // to reading, not to the mechanics of the page-flip animation.
     if (bookZoom > 1.02) resetBookZoom();
     playPageSound();
-    if (pageIndex === 0 || pageIndex === 35 || destination === 0) {
+    if (mobile() && direction === 'previous' && pageIndex === 1 && destination === 0) {
+      animateCloseToFrontCover();
+    } else if (pageIndex === 0 || pageIndex === 35 || destination === 0) {
       animateSingle(destination, direction);
     } else {
       animateSpread(destination, direction);
@@ -4731,6 +4807,7 @@ if (languageButton) languageButton.addEventListener('click', () => {
       single.style.removeProperty('transform');
       single.style.removeProperty('visibility');
       delete single.dataset.coverOpening;
+      delete single.dataset.frontCoverClosing;
       delete single.dataset.backCoverClosing;
     }
     if (spread) {
