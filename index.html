@@ -2510,7 +2510,7 @@ body.photobook-immersive { overflow:hidden!important; }
     <div class="titanic-featured-kicker" data-i18n="titanicFeatureEyebrow">精选作品集 · FEATURED PROJECT</div>
     <h3 data-i18n="titanicFeatureTitle"><span class="titanic-title-line">TITANIC:</span><span class="titanic-title-line">BEYOND THE OCEAN</span></h3>
     <p data-i18n="titanicFeatureDesc">在英国学习与创作期间完成的泰坦尼克主题网站作品。以电影感的视觉语言为线索，结合历史故事、影像内容与互动体验，探索如何通过网页设计重新讲述一段经典航海故事。</p>
-    <div class="titanic-featured-meta"><span data-i18n="titanicFeatureTag1">独立网页创作</span><span data-i18n="titanicFeatureTag2">视觉设计 · 互动体验</span><span>United Kingdom</span></div>
+    <div class="titanic-featured-meta"><span class="city-dissolves-grade" aria-label="First-Class Grade" data-i18n="photobookGrade">一等成绩</span><span data-i18n="titanicFeatureTag1">独立网页创作</span><span data-i18n="titanicFeatureTag2">视觉设计 · 互动体验</span><span>United Kingdom</span></div>
     <a class="titanic-featured-link" href="https://yihanweng.github.io/Titanic_BeyondtheOcean/" target="_blank" rel="noopener noreferrer"><span data-i18n="titanicFeatureCta">浏览泰坦尼克号网站</span><span aria-hidden="true">↗</span></a>
   </div>
 </article>
@@ -7689,8 +7689,9 @@ if (languageButton) languageButton.addEventListener('click', () => {
   #videoGrid > .titanic-featured-project .titanic-title-line { white-space:normal !important; }
 }
 
-/* First-Class recognition for The City Dissolves — Leicester. */
-.city-dissolves-meta .city-dissolves-grade {
+/* First-Class recognition shared by The City Dissolves — Leicester and the Titanic website project. */
+.city-dissolves-meta .city-dissolves-grade,
+.titanic-featured-meta .city-dissolves-grade {
   color:#f0d7a7 !important;
   border-color:rgba(221,190,128,.48) !important;
   background:linear-gradient(135deg,rgba(184,139,69,.18),rgba(255,255,255,.055)) !important;
