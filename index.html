@@ -3293,8 +3293,21 @@ $$('.award-filter').forEach(btn => btn.addEventListener('click', () => {
   btn.classList.add('active'); activeAwardFilter = btn.dataset.awardFilter; awardsExpanded = false; renderAwards();
 }));
 $('#awardsMore')?.addEventListener('click', () => { awardsExpanded = !awardsExpanded; renderAwards(); });
-// Re-evaluate the mobile-only awards preview when the device rotates or the viewport changes.
-window.addEventListener('resize', () => renderAwards(), {passive:true});
+// Re-render the mobile-only awards preview only when its touch-layout mode changes.
+// Ordinary desktop browser zoom emits repeated resize events; rebuilding every award
+// card for each event caused the page to flash/reflow and appear scrambled while zooming.
+const awardsCompactModeQuery = window.matchMedia('(max-width:760px) and (pointer:coarse), (pointer:coarse) and (max-height:560px)');
+let awardsCompactMode = awardsCompactModeQuery.matches;
+const handleAwardsCompactModeChange = event => {
+  if (event.matches === awardsCompactMode) return;
+  awardsCompactMode = event.matches;
+  renderAwards();
+};
+if (typeof awardsCompactModeQuery.addEventListener === 'function') {
+  awardsCompactModeQuery.addEventListener('change', handleAwardsCompactModeChange);
+} else if (typeof awardsCompactModeQuery.addListener === 'function') {
+  awardsCompactModeQuery.addListener(handleAwardsCompactModeChange);
+}
 
 
 // Restore the cursor-following glow from the original portfolio.
@@ -4332,12 +4345,19 @@ if (languageButton) languageButton.addEventListener('click', () => {
       bookPanX = Math.max(-maxX, Math.min(maxX, bookPanX));
       bookPanY = Math.max(-maxY, Math.min(maxY, bookPanY));
     }
-    zoomPlane.style.transform = `translate3d(${bookPanX}px,${bookPanY}px,0) scale(${bookZoom})`;
-    zoomPlane.classList.toggle('is-zoomed', bookZoom > 1.02);
+    if (bookZoom <= 1.02 && Math.abs(bookPanX) < 0.5 && Math.abs(bookPanY) < 0.5) {
+      zoomPlane.style.removeProperty('transform');
+      zoomPlane.style.removeProperty('will-change');
+      zoomPlane.classList.remove('is-zoomed');
+    } else {
+      zoomPlane.style.setProperty('transform', `translate3d(${bookPanX}px,${bookPanY}px,0) scale(${bookZoom})`, 'important');
+      zoomPlane.style.setProperty('will-change', 'transform');
+      zoomPlane.classList.add('is-zoomed');
+    }
   }
   function resetBookZoom() {
     bookZoom = 1; bookPanX = 0; bookPanY = 0; bookGesture = null; bookPointers.clear();
-    if (zoomPlane) { zoomPlane.style.transform = 'translate3d(0,0,0) scale(1)'; zoomPlane.classList.remove('is-zoomed'); }
+    if (zoomPlane) { zoomPlane.style.removeProperty('transform'); zoomPlane.style.removeProperty('will-change'); zoomPlane.classList.remove('is-zoomed'); }
   }
   if (zoomPlane) {
     zoomPlane.addEventListener('pointerdown', event => {
@@ -4433,11 +4453,32 @@ if (languageButton) languageButton.addEventListener('click', () => {
   }
   async function setImageAndDecode(element, index) {
     setImage(element, index);
-    if (!element || index < 0 || index >= CITY_DISSOLVES_PAGES.length) return;
-    try {
-      if (typeof element.decode === 'function') await element.decode();
-      else if (!element.complete) await new Promise(resolve => { element.onload = resolve; element.onerror = resolve; });
-    } catch (_) { /* The turn remains usable if a browser rejects decode(). */ }
+    if (!element || index < 0 || index >= CITY_DISSOLVES_PAGES.length) return true;
+    if (element.complete && element.naturalWidth > 0) return true;
+    if (typeof element.decode === 'function') {
+      try { await element.decode(); } catch (_) { /* Verify the actual decoded frame below. */ }
+    }
+    if (!element.complete || element.naturalWidth <= 0) {
+      await new Promise(resolve => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          element.removeEventListener('load', finish);
+          element.removeEventListener('error', finish);
+          resolve();
+        };
+        const timer = setTimeout(finish, 10000);
+        element.addEventListener('load', finish, {once:true});
+        element.addEventListener('error', finish, {once:true});
+        if (element.complete) queueMicrotask(finish);
+      });
+    }
+    if (element.naturalWidth <= 0 || element.naturalHeight <= 0) {
+      throw new Error('A photobook page image did not decode.');
+    }
+    return true;
   }
   function clearSheet(sheet) {
     if (!sheet) return;
@@ -4547,15 +4588,16 @@ if (languageButton) languageButton.addEventListener('click', () => {
     const frontCoverOpening = single.dataset.coverOpening === 'true';
     const frontCoverClosing = single.dataset.frontCoverClosing === 'true';
     const backCoverClosing = single.dataset.backCoverClosing === 'true';
-    // At the end of the first reverse turn, place the decoded static cover exactly
-    // over the turning sheet's reverse face before swapping the spread for the cover.
+    const backCoverReturning = single.dataset.backCoverReturning === 'true';
+
     if (frontCoverClosing) {
       single.style.setProperty('visibility', 'visible', 'important');
       single.style.setProperty('transition', 'none', 'important');
       single.style.setProperty('transform', 'translateX(50%)', 'important');
     }
-    // Remove the turning sheet from the paint tree BEFORE replacing the pages below it.
-    // This avoids a frame where the old reverse face is visible over the new spread.
+
+    // render() clears/hides both flip sheets synchronously. Do not schedule a
+    // second unguarded hide on the next frame: it could hide a newly-started turn.
     sheet.style.setProperty('transition', 'none', 'important');
     sheet.style.setProperty('visibility', 'hidden', 'important');
     sheet.classList.remove('turning', 'reverse');
@@ -4564,52 +4606,142 @@ if (languageButton) languageButton.addEventListener('click', () => {
     render();
 
     if (frontCoverOpening) {
-      // The cover leaf began centred. It is shifted into the right half while it
-      // turns, so the revealed left/right pages land in a centred two-page spread.
-      single.style.setProperty('transition', 'none', 'important');
-      single.style.setProperty('transform', 'none', 'important');
+      single.style.removeProperty('transition');
+      single.style.removeProperty('transform');
+      single.style.removeProperty('visibility');
       delete single.dataset.coverOpening;
     }
-    if (frontCoverClosing) {
-      // The cover reverse face now sits on the right-hand leaf. Slide it from
-      // that page position to the centred closed-book position without a jump.
-      single.style.setProperty('visibility', 'visible', 'important');
-      single.style.setProperty('transition', 'transform .34s cubic-bezier(.2,.75,.25,1)', 'important');
-      requestAnimationFrame(() => single.style.setProperty('transform', 'none', 'important'));
-      window.setTimeout(() => {
-        if (!modal.classList.contains('open') || pageIndex !== 0) return;
-        single.style.removeProperty('transition');
-        single.style.removeProperty('transform');
-        single.style.removeProperty('visibility');
-        delete single.dataset.frontCoverClosing;
-      }, 420);
-    }
-    if (backCoverClosing) {
-      // Once the final inner page clears, bring the back cover from the right-hand
-      // page position to the centred closed-book position smoothly, not in one frame.
-      single.style.setProperty('visibility', 'visible', 'important');
-      single.style.setProperty('transition', 'transform .34s cubic-bezier(.2,.75,.25,1)', 'important');
-      requestAnimationFrame(() => single.style.setProperty('transform', 'none', 'important'));
-      window.setTimeout(() => {
-        if (!modal.classList.contains('open') || pageIndex !== 35) return;
-        single.style.removeProperty('transition');
-        single.style.removeProperty('transform');
-        single.style.removeProperty('visibility');
-        delete single.dataset.backCoverClosing;
-      }, 420);
+
+    if (backCoverReturning) {
+      single.style.removeProperty('transition');
+      single.style.removeProperty('transform');
+      single.style.removeProperty('visibility');
+      singleImage.style.removeProperty('visibility');
+      delete single.dataset.backCoverReturning;
     }
 
-    busy = false;
-    updateControls();
-    requestAnimationFrame(() => {
-      sheet.style.removeProperty('transition');
-      sheet.style.removeProperty('visibility');
-      sheet.style.removeProperty('transform');
-      sheet.style.display = 'none';
+    // The front/back cover needs a short alignment slide after the page itself
+    // has turned. Keep the controls locked until that secondary motion is done.
+    if (frontCoverClosing || backCoverClosing) {
+      const flag = frontCoverClosing ? 'frontCoverClosing' : 'backCoverClosing';
+      single.style.setProperty('visibility', 'visible', 'important');
+      single.style.setProperty('transition', 'transform .34s cubic-bezier(.2,.75,.25,1)', 'important');
+      let settled = false;
+      let settleTimer = 0;
+      const settle = () => {
+        if (settled) return;
+        settled = true;
+        if (settleTimer) clearTimeout(settleTimer);
+        single.removeEventListener('transitionend', onSlideEnd);
+        single.removeEventListener('transitioncancel', onSlideEnd);
+        if (token !== animationToken || !modal.classList.contains('open')) return;
+        single.style.removeProperty('transition');
+        single.style.removeProperty('transform');
+        single.style.removeProperty('visibility');
+        delete single.dataset[flag];
+        busy = false;
+        updateControls();
+      };
+      const onSlideEnd = event => {
+        if (event.target === single && (!event.propertyName || event.propertyName.includes('transform'))) settle();
+      };
+      single.addEventListener('transitionend', onSlideEnd);
+      single.addEventListener('transitioncancel', onSlideEnd);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (token === animationToken && modal.classList.contains('open')) {
+          single.style.setProperty('transform', 'none', 'important');
+        }
+      }));
+      settleTimer = window.setTimeout(settle, 520);
+      return;
+    }
+
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (token !== animationToken || !modal.classList.contains('open')) return;
+      busy = false;
+      updateControls();
+    }));
+  }
+
+  // Move the front cover into the right-hand leaf position before rotating the
+  // page itself. Safari can cancel a descendant 3-D transition when its ancestor
+  // is transformed at the same time; sequential motion avoids that compositor race.
+  function alignFrontCover(singleElement, token) {
+    return new Promise(resolve => {
+      let settled = false;
+      let timer = 0;
+      const cleanup = () => {
+        if (timer) clearTimeout(timer);
+        singleElement.removeEventListener('transitionend', onEnd);
+        singleElement.removeEventListener('transitioncancel', onCancel);
+      };
+      const settle = ok => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(ok && token === animationToken && modal.classList.contains('open'));
+      };
+      const isOwnTransform = event => event.target === singleElement &&
+        (!event.propertyName || event.propertyName === 'transform');
+      const onEnd = event => { if (isOwnTransform(event)) settle(true); };
+      const onCancel = event => {
+        if (!isOwnTransform(event)) return;
+        // WebKit can cancel this short cover-alignment transition during a
+        // viewport/layout update. Preserve the book state by snapping to the
+        // required right-leaf position, then continue the actual page turn.
+        if (token !== animationToken || !modal.classList.contains('open')) {
+          settle(false);
+          return;
+        }
+        singleElement.style.setProperty('transition', 'none', 'important');
+        singleElement.style.setProperty('transform', 'translateX(50%)', 'important');
+        requestAnimationFrame(() => settle(true));
+      };
+      singleElement.addEventListener('transitionend', onEnd);
+      singleElement.addEventListener('transitioncancel', onCancel);
+
+      singleElement.style.setProperty('transition', 'none', 'important');
+      singleElement.style.setProperty('transform', 'none', 'important');
+      void singleElement.offsetWidth;
+      singleElement.style.setProperty('transition', 'transform .38s cubic-bezier(.48,.06,.18,1)', 'important');
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (token !== animationToken || !modal.classList.contains('open')) {
+          settle(false);
+          return;
+        }
+        singleElement.style.setProperty('transform', 'translateX(50%)', 'important');
+        const durationParts = getComputedStyle(singleElement).transitionDuration.split(',').map(value => {
+          const part = value.trim();
+          const number = parseFloat(part) || 0;
+          return part.endsWith('ms') ? number : number * 1000;
+        });
+        const duration = Math.max(0, ...durationParts);
+        if (duration <= 1) {
+          requestAnimationFrame(() => settle(true));
+          return;
+        }
+        // Safari occasionally omits transitionend after a zoom/resize. Verify
+        // that the wrapper reached the intended half-page offset before proceeding.
+        timer = window.setTimeout(() => {
+          if (token !== animationToken || !modal.classList.contains('open')) {
+            settle(false);
+            return;
+          }
+          const matrix = getComputedStyle(singleElement).transform;
+          const match = matrix.match(/^matrix(?:3d)?\(([^)]+)\)$/);
+          let translatedX = 0;
+          if (match) {
+            const values = match[1].split(',').map(Number);
+            translatedX = values.length === 16 ? values[12] : values.length === 6 ? values[4] : 0;
+          }
+          const expected = singleElement.getBoundingClientRect().width * 0.5;
+          settle(Math.abs(translatedX - expected) <= Math.max(3, expected * 0.03));
+        }, duration + 260);
+      }));
     });
   }
 
-  function startSheet(sheet, reverse, onDone) {
+  function startSheet(sheet, reverse, onDone, onAbort) {
     sheet.className = 'flip-sheet' + (reverse ? ' reverse' : '');
     sheet.style.display = 'none';
     sheet.style.setProperty('transition', 'none', 'important');
@@ -4620,31 +4752,73 @@ if (languageButton) languageButton.addEventListener('click', () => {
     void sheet.offsetWidth;
     sheet.style.removeProperty('transition');
     sheet.style.removeProperty('transform');
+
     const token = animationToken;
-    let finished = false;
+    let settled = false;
     let timer = 0;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
+    const cleanListeners = () => {
       if (timer) clearTimeout(timer);
       sheet.removeEventListener('transitionend', onEnd);
       sheet.removeEventListener('transitioncancel', onCancel);
-      onDone(token);
+    };
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      cleanListeners();
+      if (token === animationToken) onDone(token);
+    };
+    const abort = () => {
+      if (settled) return;
+      settled = true;
+      cleanListeners();
+      if (token === animationToken && typeof onAbort === 'function') onAbort(token);
+    };
+    const isTransformEvent = event => event.target === sheet &&
+      (!event.propertyName || event.propertyName === 'transform');
+    const getTurnAngle = () => {
+      try {
+        const transform = getComputedStyle(sheet).transform;
+        const matrix3d = transform.match(/^matrix3d\(([^)]+)\)$/);
+        const matrix2d = transform.match(/^matrix\(([^)]+)\)$/);
+        const values = (matrix3d ? matrix3d[1] : matrix2d ? matrix2d[1] : '').split(',').map(Number);
+        if (!values.length || !Number.isFinite(values[0])) return 0;
+        return Math.acos(Math.max(-1, Math.min(1, values[0]))) * 180 / Math.PI;
+      } catch (_) { return 0; }
+    };
+    const settleAtNearestPage = () => {
+      if (token !== animationToken || !modal.classList.contains('open')) return;
+      // If WebKit interrupts the 3-D transition, resolve to one complete page
+      // state. Past halfway commits the turn; before halfway restores the old
+      // spread. This prevents a half-rendered or permanently locked book.
+      if (getTurnAngle() >= 90) finish();
+      else abort();
     };
     const onEnd = event => {
-      if (event.target === sheet && event.propertyName === 'transform') finish();
+      if (isTransformEvent(event)) finish();
     };
     const onCancel = event => {
-      if (event.target === sheet && event.propertyName === 'transform') finish();
+      if (!isTransformEvent(event)) return;
+      requestAnimationFrame(() => requestAnimationFrame(settleAtNearestPage));
     };
     sheet.addEventListener('transitionend', onEnd);
     sheet.addEventListener('transitioncancel', onCancel);
+
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (token !== animationToken) return;
+      if (token !== animationToken || !modal.classList.contains('open')) {
+        abort();
+        return;
+      }
       sheet.classList.add('turning');
+      const durations = getComputedStyle(sheet).transitionDuration.split(',').map(value => {
+        const part = value.trim();
+        const number = parseFloat(part) || 0;
+        return part.endsWith('ms') ? number : number * 1000;
+      });
+      const duration = Math.max(0, ...durations);
+      // Fallback is only a safety net for engines that omit transitionend;
+      // it settles to the nearest complete page rather than leaving a blank leaf.
+      timer = window.setTimeout(settleAtNearestPage, Math.max(240, duration + 180));
     }));
-    // Fallback for browsers that omit transitionend when a tab is backgrounded.
-    timer = window.setTimeout(finish, 1250);
   }
 
   async function animateSingle(destination, direction) {
@@ -4677,7 +4851,9 @@ if (languageButton) languageButton.addEventListener('click', () => {
     // Decode the actual spread elements while the book is still in its closed
     // state. This prevents the first inside spread from appearing half-empty.
     if (openingFrontCover && mobile()) {
-      await Promise.all([setImageAndDecode(spreadLeft, 1), setImageAndDecode(spreadRight, 2)]);
+      try {
+        await Promise.all([setImageAndDecode(spreadLeft, 1), setImageAndDecode(spreadRight, 2)]);
+      } catch (_) { abortTurn(token); return; }
       if (token !== animationToken || !modal.classList.contains('open')) return;
     }
     if (openingFrontCover && mobile()) {
@@ -4687,28 +4863,43 @@ if (languageButton) languageButton.addEventListener('click', () => {
       setImage(spreadLeft, -1);
       setImage(spreadRight, 2);
       spread.style.display = 'block';
+    } else if (closingBackCover) {
+      // The back cover is the right-hand leaf of the open book. Keep the real
+      // final spread underneath it while the cover turns back to the inside.
+      setImage(spreadLeft, destination);
+      setImage(spreadRight, destination + 1);
+      spread.style.display = 'block';
+      single.dataset.backCoverReturning = 'true';
+      single.style.setProperty('transform', 'translateX(50%)', 'important');
     } else {
       spread.style.display = 'none';
     }
     single.style.display = 'block';
     if (openingFrontCover) {
       single.dataset.coverOpening = 'true';
-      single.style.setProperty('transition', 'transform .88s cubic-bezier(.48,.06,.18,1)', 'important');
+      single.style.setProperty('transition', 'none', 'important');
       single.style.setProperty('transform', 'none', 'important');
-      void single.offsetWidth;
-      requestAnimationFrame(() => single.style.setProperty('transform', 'translateX(50%)', 'important'));
     }
     clearSheet(singleSheet);
     setFaces(singleFront, singleBack, pageIndex, backIndex);
-    // Decode the page underneath and the real flip faces (not only detached
-    // preloads) before the browser paints the 3D turn.
-    await Promise.all([
-      setImageAndDecode(singleImage, underIndex),
-      setImageAndDecode(singleFront, pageIndex),
-      setImageAndDecode(singleBack, backIndex)
-    ]);
+    // Decode the real visible underlay and both page faces before the 3-D turn.
+    try {
+      await Promise.all([
+        setImageAndDecode(singleImage, underIndex),
+        setImageAndDecode(singleFront, pageIndex),
+        setImageAndDecode(singleBack, backIndex),
+        ...(closingBackCover ? [setImageAndDecode(spreadLeft, destination), setImageAndDecode(spreadRight, destination + 1)] : [])
+      ]);
+    } catch (_) { abortTurn(token); return; }
     if (token !== animationToken || !modal.classList.contains('open')) return;
-    startSheet(singleSheet, direction === 'previous', token => finishTurn(singleSheet, destination, token));
+    if (openingFrontCover) {
+      const aligned = await alignFrontCover(single, token);
+      if (!aligned) { abortTurn(token); return; }
+    }
+    if (closingBackCover) singleImage.style.setProperty('visibility', 'hidden', 'important');
+    startSheet(singleSheet, direction === 'previous',
+      doneToken => finishTurn(singleSheet, destination, doneToken),
+      abortToken => abortTurn(abortToken));
   }
 
   async function animateCloseToFrontCover() {
@@ -4722,13 +4913,15 @@ if (languageButton) languageButton.addEventListener('click', () => {
     if (token !== animationToken || !modal.classList.contains('open')) return;
     clearSheet(singleSheet);
     clearSheet(spreadSheet);
-    await Promise.all([
-      setImageAndDecode(spreadLeft, -1),
-      setImageAndDecode(spreadRight, 2),
-      setImageAndDecode(spreadFront, 1),
-      setImageAndDecode(spreadBack, 0),
-      setImageAndDecode(singleImage, 0)
-    ]);
+    try {
+      await Promise.all([
+        setImageAndDecode(spreadLeft, -1),
+        setImageAndDecode(spreadRight, 2),
+        setImageAndDecode(spreadFront, 1),
+        setImageAndDecode(spreadBack, 0),
+        setImageAndDecode(singleImage, 0)
+      ]);
+    } catch (_) { abortTurn(token); return; }
     if (token !== animationToken || !modal.classList.contains('open')) return;
     // A hidden, decoded cover is staged at the right leaf. It can replace the
     // animated reverse face at the same coordinates when the turn completes.
@@ -4738,40 +4931,58 @@ if (languageButton) languageButton.addEventListener('click', () => {
     single.style.setProperty('transform', 'translateX(50%)', 'important');
     single.dataset.frontCoverClosing = 'true';
     spread.style.display = 'block';
-    startSheet(spreadSheet, true, doneToken => finishTurn(spreadSheet, 0, doneToken));
+    startSheet(spreadSheet, true, doneToken => finishTurn(spreadSheet, 0, doneToken), abortToken => abortTurn(abortToken));
   }
 
   async function animateSpread(destination, direction) {
     if (busy) return;
-    busy = true; updateControls();
+    busy = true;
+    updateControls();
     const token = ++animationToken;
-    const required = [pageIndex, pageIndex + 1, destination, destination + 1, pageIndex + 2].filter(i => i >= 0 && i < 36);
-    await Promise.all(required.map(preload));
+    const leftIndex = direction === 'next' ? pageIndex : destination;
+    const rightIndex = direction === 'next' ? (destination === 35 ? 35 : destination + 1) : pageIndex + 1;
+    const frontIndex = direction === 'next' ? pageIndex + 1 : pageIndex;
+    const backIndex = direction === 'next' ? (destination === 35 ? -1 : destination) : destination + 1;
+    const required = [leftIndex, rightIndex, frontIndex, backIndex, pageIndex + 2, destination + 1]
+      .filter(index => index >= 0 && index < CITY_DISSOLVES_PAGES.length);
+
+    try {
+      await Promise.all(required.map(preload));
+    } catch (_) { abortTurn(token); return; }
     if (token !== animationToken || !modal.classList.contains('open')) return;
+
     single.style.display = 'none';
     spread.style.display = 'block';
     clearSheet(spreadSheet);
-    if (direction === 'next') {
-      setImage(spreadLeft, pageIndex);
-      // For the final inside-page turn, place the back cover underneath on the
-      // right. The turning page's reverse is blank, not a duplicate back-cover image.
-      setImage(spreadRight, destination === 35 ? 35 : destination + 1);
-      setFaces(spreadFront, spreadBack, pageIndex + 1, destination === 35 ? -1 : destination);
-      if (destination === 35) {
-        setImage(singleImage, 35);
-        single.style.display = 'block';
-        single.style.setProperty('visibility', 'hidden', 'important');
-        single.style.setProperty('transition', 'none', 'important');
-        single.style.setProperty('transform', 'translateX(50%)', 'important');
-        single.dataset.backCoverClosing = 'true';
-      }
-      startSheet(spreadSheet, false, token => finishTurn(spreadSheet, destination, token));
-    } else {
-      setImage(spreadLeft, destination);
-      setImage(spreadRight, pageIndex + 1);
-      setFaces(spreadFront, spreadBack, pageIndex, destination + 1);
-      startSheet(spreadSheet, true, token => finishTurn(spreadSheet, destination, token));
+    setImage(spreadLeft, leftIndex);
+    setImage(spreadRight, rightIndex);
+    setFaces(spreadFront, spreadBack, frontIndex, backIndex);
+
+    if (destination === 35 && direction === 'next') {
+      setImage(singleImage, 35);
+      single.style.display = 'block';
+      single.style.setProperty('visibility', 'hidden', 'important');
+      single.style.setProperty('transition', 'none', 'important');
+      single.style.setProperty('transform', 'translateX(50%)', 'important');
+      single.dataset.backCoverClosing = 'true';
     }
+
+    // Decode the exact DOM images that will be painted underneath and on the
+    // moving leaf. This prevents Safari/iOS from flipping before a face exists.
+    try {
+      await Promise.all([
+        setImageAndDecode(spreadLeft, leftIndex),
+        setImageAndDecode(spreadRight, rightIndex),
+        setImageAndDecode(spreadFront, frontIndex),
+        setImageAndDecode(spreadBack, backIndex),
+        ...(destination === 35 && direction === 'next' ? [setImageAndDecode(singleImage, 35)] : [])
+      ]);
+    } catch (_) { abortTurn(token); return; }
+    if (token !== animationToken || !modal.classList.contains('open')) return;
+
+    startSheet(spreadSheet, direction === 'previous',
+      doneToken => finishTurn(spreadSheet, destination, doneToken),
+      abortToken => abortTurn(abortToken));
   }
 
   function turn(direction) {
@@ -4799,6 +5010,8 @@ if (languageButton) languageButton.addEventListener('click', () => {
 
   let bookOpenSequence = 0;
   const isPhoneLandscape = () => window.matchMedia('(pointer:coarse) and (orientation:landscape)').matches;
+  const bookLayoutSignature = () => `${mobile() ? 'mobile' : 'desktop'}:${isPhoneLandscape() ? 'landscape' : 'portrait'}`;
+  let lastBookLayoutSignature = bookLayoutSignature();
   function clearInterruptedBookTurn() {
     if (spreadSheet) clearSheet(spreadSheet);
     if (singleSheet) clearSheet(singleSheet);
@@ -4809,12 +5022,25 @@ if (languageButton) languageButton.addEventListener('click', () => {
       delete single.dataset.coverOpening;
       delete single.dataset.frontCoverClosing;
       delete single.dataset.backCoverClosing;
+      delete single.dataset.backCoverReturning;
     }
+    if (singleImage) singleImage.style.removeProperty('visibility');
     if (spread) {
       spread.style.removeProperty('transition');
       spread.style.removeProperty('transform');
       spread.style.removeProperty('visibility');
     }
+  }
+
+  function abortTurn(token) {
+    if (token !== animationToken || !modal.classList.contains('open')) return;
+    // Keep pageIndex unchanged and reconstruct one authoritative static state.
+    // This is used for transitioncancel, viewport/orientation changes and decode failure.
+    animationToken++;
+    clearInterruptedBookTurn();
+    busy = false;
+    render();
+    updateControls();
   }
   function requestPhoneLandscapeFullscreen() {
     if (!isPhoneLandscape()) return;
@@ -4824,6 +5050,7 @@ if (languageButton) languageButton.addEventListener('click', () => {
   }
   async function openBook() {
     const sequence = ++bookOpenSequence;
+    lastBookLayoutSignature = bookLayoutSignature();
     resetBookZoom();
     clearInterruptedBookTurn();
     // The fixed viewer never changes the document's scroll position.
@@ -4888,18 +5115,24 @@ if (languageButton) languageButton.addEventListener('click', () => {
     else if (event.key === 'ArrowLeft') { event.preventDefault(); turn('previous'); }
     else if (event.key === 'ArrowRight') { event.preventDefault(); turn('next'); }
   });
-  function syncBookOrientation() {
+  function syncBookOrientation(force = false) {
     if (!modal.classList.contains('open') || modal.classList.contains('is-opening')) return;
+    const nextSignature = bookLayoutSignature();
+    // Browser zoom can fire many resize events without changing the book's
+    // actual layout mode. Do not interrupt an in-progress page turn for those.
+    if (!force && nextSignature === lastBookLayoutSignature) return;
+    lastBookLayoutSignature = nextSignature;
+    if (busy) abortTurn(animationToken);
     const landscapePhone = isPhoneLandscape();
     modal.classList.toggle('is-phone-landscape', landscapePhone);
     resetBookZoom();
     if (!landscapePhone && document.fullscreenElement === modal && typeof document.exitFullscreen === 'function') {
       try { const result = document.exitFullscreen(); if (result && typeof result.catch === 'function') result.catch(() => {}); } catch (_) {}
     }
-    if (!busy) render();
+    render();
   }
   window.addEventListener('resize', syncBookOrientation, {passive:true});
-  window.addEventListener('orientationchange', () => window.setTimeout(syncBookOrientation, 120), {passive:true});
+  window.addEventListener('orientationchange', () => window.setTimeout(() => syncBookOrientation(true), 120), {passive:true});
   document.addEventListener('fullscreenchange', () => {
     if (!modal.classList.contains('open')) return;
     modal.classList.toggle('is-phone-landscape', isPhoneLandscape());
@@ -7589,11 +7822,12 @@ if (languageButton) languageButton.addEventListener('click', () => {
 </style>
 
 <style id="camera-pointer-and-right-scroll-progress">
-  /* Subtle camera companion; native pointer remains unobstructed. */
+  /* Camera companion: fixed CSS-pixel size, independent of responsive page width. */
   #camera-pointer {
-    position:fixed; left:0; top:0; width:42px; height:32px; z-index:3000;
-    pointer-events:none; opacity:0; transform:translate(9px,9px);
-    will-change:left,top; filter:drop-shadow(0 2px 4px rgba(0,0,0,.48));
+    position:fixed; left:0; top:0; width:42px; height:32px; z-index:2147483647;
+    pointer-events:none; opacity:0; transform:translate3d(9px,9px,0);
+    transform-origin:top left; will-change:left,top;
+    filter:drop-shadow(0 2px 4px rgba(0,0,0,.48));
     transition:opacity .12s ease;
   }
   #camera-pointer img { display:block; width:100%; height:100%; }
@@ -7618,8 +7852,9 @@ if (languageButton) languageButton.addEventListener('click', () => {
   @media (max-width:760px) {
     #camera-scroll-rail { right:8px; height:clamp(105px, 20svh, 150px); width:2px; }
     #camera-scroll-marker { width:24px; height:18px; }
-    #camera-pointer { display:none; }
   }
+  /* Hide only on touch-first devices. Browser zoom can reduce a desktop CSS viewport below 760px. */
+  @media (hover:none), (pointer:coarse) { #camera-pointer { display:none; } }
   @media (prefers-reduced-motion:reduce) { #camera-pointer { transition:none; } }
 </style>
 
@@ -7632,24 +7867,81 @@ if (languageButton) languageButton.addEventListener('click', () => {
   const railMarker = document.getElementById('camera-scroll-marker');
   if (!railFill || !railMarker) return;
 
-  // Keep the native pointer visible and place the camera slightly beside it.
+  // clientX/clientY and position:fixed can use different origins during Safari
+  // visual-viewport zoom. A zero-size fixed probe measures the actual fixed origin.
   const desktopPointer = window.matchMedia('(hover:hover) and (pointer:fine)');
   if (pointerCamera && desktopPointer.matches) {
-    let pointerFrame = 0, pointerX = 0, pointerY = 0;
+    const fixedOriginProbe = document.createElement('span');
+    fixedOriginProbe.setAttribute('aria-hidden', 'true');
+    fixedOriginProbe.style.cssText = [
+      'position:fixed!important', 'left:0!important', 'top:0!important',
+      'width:0!important', 'height:0!important', 'margin:0!important',
+      'padding:0!important', 'border:0!important', 'visibility:hidden!important',
+      'pointer-events:none!important', 'z-index:-1!important'
+    ].join(';');
+    document.body.appendChild(fixedOriginProbe);
+
+    const visualViewport = window.visualViewport || null;
+    const effectiveScale = () => {
+      const pageScale = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
+        ? window.devicePixelRatio : 1;
+      const pinchScale = visualViewport && Number.isFinite(visualViewport.scale) && visualViewport.scale > 0
+        ? visualViewport.scale : 1;
+      return pageScale * pinchScale;
+    };
+
+    let pointerFrame = 0;
+    let pointerX = null;
+    let pointerY = null;
+    let lastEffectiveScale = effectiveScale();
+
+    const renderPointer = () => {
+      if (pointerX === null || pointerY === null || pointerFrame) return;
+      pointerFrame = requestAnimationFrame(() => {
+        pointerFrame = 0;
+        const fixedOrigin = fixedOriginProbe.getBoundingClientRect();
+        // Translate the live mouse position into the browser's current fixed layer.
+        // No inverse transform is applied to the camera itself, so its 42x32 size
+        // remains consistent and the 9px companion gap stays attached to the cursor.
+        pointerCamera.style.left = `${pointerX - fixedOrigin.left}px`;
+        pointerCamera.style.top = `${pointerY - fixedOrigin.top}px`;
+        pointerCamera.classList.add('is-visible');
+      });
+    };
+
+    const rebaseAfterZoom = () => {
+      const nextScale = effectiveScale();
+      if (pointerX !== null && pointerY !== null && lastEffectiveScale > 0 && nextScale > 0) {
+        const ratio = lastEffectiveScale / nextScale;
+        if (Number.isFinite(ratio) && ratio > 0) {
+          // A stationary physical mouse occupies fewer CSS pixels as page/pinch zoom rises.
+          pointerX *= ratio;
+          pointerY *= ratio;
+          renderPointer();
+        }
+      }
+      lastEffectiveScale = nextScale;
+    };
+
     window.addEventListener('pointermove', event => {
       if (event.pointerType && event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
-      pointerX = event.clientX; pointerY = event.clientY;
-      if (pointerFrame) return;
-      pointerFrame = requestAnimationFrame(() => {
-        pointerCamera.style.left = pointerX + 'px';
-        pointerCamera.style.top = pointerY + 'px';
-        pointerCamera.classList.add('is-visible');
-        pointerFrame = 0;
-      });
+      pointerX = event.clientX;
+      pointerY = event.clientY;
+      lastEffectiveScale = effectiveScale();
+      renderPointer();
     }, {passive:true});
+
+    // Desktop browser zoom changes DPR; Safari pinch zoom changes visualViewport.scale/offset.
+    // Rebase the stored point only by the scale delta, then measure the fixed-origin offset again.
+    window.addEventListener('resize', rebaseAfterZoom, {passive:true});
+    if (visualViewport) {
+      visualViewport.addEventListener('resize', rebaseAfterZoom, {passive:true});
+      visualViewport.addEventListener('scroll', renderPointer, {passive:true});
+    }
+
     window.addEventListener('blur', () => pointerCamera.classList.remove('is-visible'));
     document.addEventListener('mouseleave', () => pointerCamera.classList.remove('is-visible'));
-    document.addEventListener('mouseenter', () => pointerCamera.classList.add('is-visible'));
+    document.addEventListener('mouseenter', renderPointer);
   }
 
   // The camera on the right-hand rail tracks page reading progress on every device.
@@ -9286,5 +9578,113 @@ html.portfolio-motion-ready .portfolio-scroll-reveal.is-in-view {
   opacity:0 !important;
 }
 </style>
+
+<style id="safari-zoom-reveal-recovery">
+/* During browser zoom, pause only the scroll-reveal transitions that can leave
+   newly reflowed content transparent. Avoid a universal selector over the DOM. */
+html.viewport-resizing { scroll-behavior:auto !important; }
+html.viewport-resizing .reveal,
+html.viewport-resizing .portfolio-scroll-reveal {
+  transition-duration:0s !important;
+  transition-delay:0s !important;
+}
+</style>
+<script id="safari-zoom-reveal-recovery-runtime">
+(() => {
+  const root = document.documentElement;
+  const pendingSelector = '.reveal:not(.visible), .portfolio-scroll-reveal:not(.is-in-view)';
+  let settleTimer = 0;
+  let settleFrame = 0;
+
+  // Safari can change the responsive layout during page zoom without reliably
+  // refreshing every IntersectionObserver entry. Reveal only items that now
+  // occupy (or are immediately adjacent to) the visible viewport.
+  const revealItemsInViewport = () => {
+    const width = root.clientWidth || window.innerWidth;
+    const height = root.clientHeight || window.innerHeight;
+    const margin = Math.min(420, Math.max(180, height * 0.35));
+    const pending = document.querySelectorAll(pendingSelector);
+
+    pending.forEach(element => {
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      if (rect.bottom < -margin || rect.top > height + margin) return;
+      if (rect.right < -margin || rect.left > width + margin) return;
+
+      if (element.classList.contains('reveal')) element.classList.add('visible');
+      if (element.classList.contains('portfolio-scroll-reveal')) element.classList.add('is-in-view');
+    });
+  };
+
+  const finishResizeBurst = () => {
+    if (settleFrame) cancelAnimationFrame(settleFrame);
+    settleFrame = requestAnimationFrame(() => {
+      // Measure after Safari has committed the final responsive layout.
+      revealItemsInViewport();
+      settleFrame = requestAnimationFrame(() => {
+        root.classList.remove('viewport-resizing');
+        settleFrame = 0;
+      });
+    });
+  };
+
+  const beginResizeBurst = () => {
+    root.classList.add('viewport-resizing');
+    if (settleTimer) clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(finishResizeBurst, 160);
+  };
+
+  window.addEventListener('resize', beginResizeBurst, { passive:true });
+  window.addEventListener('orientationchange', beginResizeBurst, { passive:true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', beginResizeBurst, { passive:true });
+  }
+})();
+</script>
+
+
+
+
+
+
+<style id="photobook-neutral-zoom-layer">
+/* Keep the page-turn 3-D tree untransformed at normal reading size. The zoom
+   layer is promoted only while an actual pinch zoom is active. */
+#photobookStage .photobook-zoom-plane:not(.is-zoomed) {
+  transform:none !important;
+  will-change:auto !important;
+}
+#photobookStage .photobook-zoom-plane.is-zoomed {
+  will-change:transform !important;
+}
+</style>
+
+
+<style id="safari-native-fixed-navigation">
+/* Real fixed positioning: no document-position simulation and no transform-based
+   centring, which can drift when Safari changes the visual viewport during zoom. */
+nav.nav {
+  position:fixed !important;
+  top:16px !important;
+  left:16px !important;
+  right:16px !important;
+  width:auto !important;
+  max-width:var(--max) !important;
+  margin-left:auto !important;
+  margin-right:auto !important;
+  transform:none !important;
+  z-index:1000 !important;
+}
+@media(max-width:520px) {
+  nav.nav {
+    top:9px !important;
+    left:9px !important;
+    right:9px !important;
+    width:auto !important;
+    max-width:none !important;
+  }
+}
+</style>
+
 
 </body></html>
