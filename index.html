@@ -4965,7 +4965,10 @@ if (languageButton) languageButton.addEventListener('click', () => {
     } else if (closingBackCover) {
       setImage(spreadLeft, destination);
       setImage(spreadRight, destination + 1);
-      spread.style.display = 'block';
+      // Do not expose either inside page while the closed back cover is still
+      // sliding into its left-leaf position. The spread is revealed only after
+      // alignment, immediately before the actual hinge flip begins.
+      spread.style.display = 'none';
       spreadLeftPanel.style.removeProperty('visibility');
       spreadRightPanel.style.removeProperty('visibility');
       single.dataset.backCoverReturning = 'true';
@@ -4983,10 +4986,11 @@ if (languageButton) languageButton.addEventListener('click', () => {
     setFaces(singleFront, singleBack, pageIndex, backIndex);
     if (openingFrontCover) singleBack.style.setProperty('opacity', '0', 'important');
     if (closingBackCover) {
-      // The inside of the back cover is page 34, exactly as the front cover
-      // reveals page 1. Keep it decoded but hidden until the leaf turns over.
-      singleBack.style.setProperty('opacity', '0', 'important');
-      singleBack.style.setProperty('transition', 'none', 'important');
+      // Page 34 is already rendered underneath the reversing back cover.
+      // Leave this reverse face at its natural opacity: backface-visibility
+      // keeps it hidden until it turns toward the reader, with no blank gap.
+      singleBack.style.removeProperty('opacity');
+      singleBack.style.removeProperty('transition');
     }
 
     // Decode every image that will be visible before beginning either the
@@ -5024,15 +5028,18 @@ if (languageButton) languageButton.addEventListener('click', () => {
         spreadLeftPanel.style.setProperty('visibility', 'hidden', 'important');
         spreadRightPanel.style.removeProperty('visibility');
       } else {
-        // Reopening the back cover is the mirror of opening the front cover:
-        // page 33 stays visible; page 34 is handed to the moving leaf's back
-        // face once the cover has turned past 90 degrees.
+        // Mirror the front-cover opening precisely: page 33 is the stationary
+        // left under-page, while page 34 belongs ONLY to the turning back-cover
+        // leaf's reverse face. Keep the static right panel hidden until finishTurn
+        // swaps in the settled 33–34 spread. Otherwise page 34 appears beside the
+        // closed cover before the leaf has opened, and duplicates the moving face.
         spreadLeftPanel.style.removeProperty('visibility');
-        spreadRightPanel.style.removeProperty('visibility');
+        spreadRightPanel.style.setProperty('visibility', 'hidden', 'important');
       }
     }
-    // The back cover swings away to the left. Page 34 remains visible underneath
-    // on the right, so the spread is already in its final position during the turn.
+    // The back cover first aligns to the left leaf, then rotates around the
+    // centre hinge. Page 34 is carried by singleBack; the stationary copy stays
+    // hidden for the full turn and is restored atomically by render() at the end.
     const reverseSingleLeaf = direction === 'previous';
     startSheet(singleSheet, reverseSingleLeaf,
       doneToken => finishTurn(singleSheet, destination, doneToken),
@@ -5066,33 +5073,11 @@ if (languageButton) languageButton.addEventListener('click', () => {
       requestAnimationFrame(revealPortraitWhenFaceTurns);
     }
 
-    if (closingBackCover) {
-      const revealBackCoverInside = () => {
-        if (token !== animationToken || !modal.classList.contains('open') || pageIndex !== 35 || !busy) return;
-        if (!singleSheet.classList.contains('turning')) {
-          requestAnimationFrame(revealBackCoverInside);
-          return;
-        }
-        const matrix = getComputedStyle(singleSheet).transform;
-        const match = matrix.match(/^matrix3d\(([^)]+)\)$/);
-        let angle = 0;
-        if (match) {
-          const cosine = Number(match[1].split(',')[0]);
-          if (Number.isFinite(cosine)) angle = Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI;
-        }
-        if (angle >= 92) {
-          // Transfer the page in one paint: reveal the decoded reverse face and
-          // hide its stationary copy together, so there is neither a white gap
-          // nor a doubled page during the hand-off.
-          singleBack.style.setProperty('transition', 'none', 'important');
-          singleBack.style.setProperty('opacity', '1', 'important');
-          spreadRightPanel.style.setProperty('visibility', 'hidden', 'important');
-        } else {
-          requestAnimationFrame(revealBackCoverInside);
-        }
-      };
-      requestAnimationFrame(revealBackCoverInside);
-    }
+    // Keep the stationary page 34 visible beneath the turning back cover for
+    // the entire reverse animation. The moving sheet's back face is the same
+    // decoded page 34 and naturally covers the under-page as it rotates into
+    // view. Hiding the under-page at 92 degrees created the blank-right-page
+    // flash because the reverse face is still almost edge-on at that angle.
   }
 
   async function animateCloseToFrontCover() {
@@ -9988,5 +9973,6 @@ nav.nav {
 }
 /* The back face may carry the real back-cover image during the final turn. */
 </style>
+
 
 </body></html>
