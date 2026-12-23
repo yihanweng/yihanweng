@@ -6648,8 +6648,6 @@ if (languageButton) languageButton.addEventListener('click', () => {
   const slides = Array.from(root.querySelectorAll('.hero-carousel-slide'));
   const dots = Array.from(document.querySelectorAll('#heroCarouselDots [data-hero-to]'));
   if (slides.length !== 4 || dots.length !== 4) return;
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const desktop = window.matchMedia('(min-width: 761px) and (pointer:fine)');
   let current = 0;
   let timer = 0;
   function show(index) {
@@ -6668,18 +6666,12 @@ if (languageButton) languageButton.addEventListener('click', () => {
   function stop() { if (timer) { clearInterval(timer); timer = 0; } }
   function start() {
     stop();
-    if (!reduceMotion && desktop.matches && !document.hidden) {
-      timer = window.setInterval(() => show(current + 1), 6500);
+    if (!document.hidden) {
+      timer = window.setInterval(() => show(current + 1), 5000);
     }
   }
   dots.forEach((dot, i) => dot.addEventListener('click', () => { show(i); start(); }));
-  root.addEventListener('pointerenter', stop);
-  root.addEventListener('pointerleave', start);
-  root.addEventListener('focusin', stop);
-  root.addEventListener('focusout', start);
   document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
-  if (desktop.addEventListener) desktop.addEventListener('change', start);
-  else if (desktop.addListener) desktop.addListener(start);
   show(0);
   start();
 })();
